@@ -1,0 +1,142 @@
+[
+  {
+    "check": "channel text agrees with store_id",
+    "passed": true,
+    "detail": "0 orders disagree"
+  },
+  {
+    "check": "every clean order line has a known SKU",
+    "passed": true,
+    "detail": "lines lost in the product join"
+  },
+  {
+    "check": "every line has a shelf price and a GST rate on its date",
+    "passed": true,
+    "detail": "missing price or rate"
+  },
+  {
+    "check": "all other unit prices equal the shelf price on the order date",
+    "passed": true,
+    "detail": "0 lines differ"
+  },
+  {
+    "check": "captured amount within Rs 1 of the order total",
+    "passed": true,
+    "detail": "0 orders outside tolerance"
+  },
+  {
+    "check": "no refund exceeds the line's net amount",
+    "passed": true,
+    "detail": "0 refunds exceed the line value"
+  },
+  {
+    "check": "customers.customer_id is unique",
+    "passed": true,
+    "detail": "0 duplicates"
+  },
+  {
+    "check": "products.sku is unique",
+    "passed": true,
+    "detail": "0 duplicates"
+  },
+  {
+    "check": "orders.order_id is unique",
+    "passed": true,
+    "detail": "0 duplicates"
+  },
+  {
+    "check": "payments.payment_id is unique",
+    "passed": true,
+    "detail": "0 duplicates"
+  },
+  {
+    "check": "shipments.awb is unique",
+    "passed": true,
+    "detail": "0 duplicates"
+  },
+  {
+    "check": "returns.return_id is unique",
+    "passed": true,
+    "detail": "0 duplicates"
+  },
+  {
+    "check": "order_lines (order_id, line_no) is unique",
+    "passed": true,
+    "detail": "0 duplicates"
+  },
+  {
+    "check": "one shelf price per SKU per day",
+    "passed": true,
+    "detail": "0 overlaps"
+  },
+  {
+    "check": "every order timestamp parsed and inside FY25-FY26",
+    "passed": true,
+    "detail": "0 unparsed or outside the window"
+  },
+  {
+    "check": "every order has at least one line",
+    "passed": true,
+    "detail": "0 orders without lines"
+  },
+  {
+    "check": "order header total = lines + shipping (within Rs 1)",
+    "passed": true,
+    "detail": "0 orders differ (before line fixes: 1967)"
+  },
+  {
+    "check": "every known customer on an order exists in customers",
+    "passed": true,
+    "detail": "0 missing"
+  },
+  {
+    "check": "no shipments for store orders",
+    "passed": true,
+    "detail": "0 store orders with a shipment"
+  },
+  {
+    "check": "every delivered / RTO online order has a shipment",
+    "passed": true,
+    "detail": "0 without a shipment"
+  },
+  {
+    "check": "row conservation: orders",
+    "passed": true,
+    "detail": "raw 162,351 = clean 124,361 + quarantined 64 + dropped 37,926"
+  },
+  {
+    "check": "row conservation: order_items",
+    "passed": true,
+    "detail": "raw 215,781 = clean 214,812 + quarantined 324 + dropped 645"
+  },
+  {
+    "check": "row conservation: payments",
+    "passed": true,
+    "detail": "raw 136,310 = clean 135,314 + quarantined 996 + dropped 0"
+  },
+  {
+    "check": "row conservation: returns",
+    "passed": true,
+    "detail": "raw 5,910 = clean 5,840 + quarantined 41 + dropped 29"
+  },
+  {
+    "check": "row conservation: products",
+    "passed": true,
+    "detail": "raw 654 = clean 640 + quarantined 14 + dropped 0"
+  },
+  {
+    "check": "row conservation: price_history",
+    "passed": true,
+    "detail": "raw 1,513 = clean 1,501 + quarantined 12 + dropped 0"
+  },
+  {
+    "check": "row conservation: customers",
+    "passed": true,
+    "detail": "raw 46,838 = clean 46,823 + quarantined 15 + dropped 0"
+  },
+  {
+    "check": "row conservation: shipments",
+    "passed": true,
+    "detail": "raw 60,862 = clean 60,680 + dropped 182"
+  }
+]
