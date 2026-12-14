@@ -1,0 +1,7 @@
+# Raw extracts (42 MB) and the full answer key are regenerated in ~10 s by src/generate_data.py (seed 2026)
+data/raw/
+data/truth/orders_true.csv
+__pycache__/
+.ipynb_checkpoints/
+*.pyc
+.DS_Store
