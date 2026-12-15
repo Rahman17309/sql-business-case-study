@@ -117,3 +117,40 @@ order_lines ─< returns (order_id, line_no)       orders.coupon_code >─ campa
 
 Grain traps: joining orders to payments multiplies orders by attempts and refunds; joining orders to order_lines and then
 summing `order_total` counts the header once per line. Aggregate each fact to the order first, then join.
+
+## Warehouse (data/warehouse, Parquet), built by `src/build_warehouse.py`
+
+Star schema. Facts reference dimensions by surrogate key; the build stops if any of its 37 tests fails (`tests.json`).
+
+| Table | Grain (one row per) | Key | Rows | Notes |
+|---|---|---|---:|---|
+| dim_date | calendar day, 1 Apr 2024 – 31 Mar 2026 | date_key (`YYYYMMDD`) | 730 | `fy`, `fiscal_month` (Apr = 1), `fiscal_quarter`, `is_weekend`, `days_to_diwali` (31 Oct 2024 for FY25, 20 Oct 2025 for FY26) |
+| dim_store | store | store_key | 26 | `is_lfl` = physical store open before 1 Apr 2024 and never closed (19 stores) |
+| dim_product | SKU | product_key | 640 | current attributes and cost (no cost history) |
+| dim_price | SKU price period | (sku, valid_from) | 1,515 | shelf price split at GST-rate changes, so each row has one GST rate and an ex-GST price |
+| dim_customer | customer version (SCD Type 2) | customer_sk | 53,859 | `city`, `loyalty_tier` as of `valid_from` → `valid_to`; `is_current`; `city_source`; members 0 = guest, −1 = ID not in the CRM extract |
+| fact_sales | order line | (order_id, line_no) | 214,812 | `booked_ex_gst`, `rto_ex_gst`, `refund_ex_gst`, `realised_ex_gst`, `realised_cost_ex_gst`, `realised_margin_ex_gst`, `list_price_at_order` |
+| fact_orders | order | order_id | 124,361 | order totals, `customer_order_seq`, `days_since_prev_order`, `is_cancelled`, `is_rto` |
+| fact_payments | payment event | payment_id | 135,314 | `event_seq` within the order |
+| fact_shipments | shipment | awb | 60,680 | `delivery_days` (order to delivery), `on_time` (delivered on or before the promised date) |
+| fact_returns | returned line | return_id | 5,840 | `refund_ex_gst` at the line's GST rate |
+
+### Measures in fact_sales (all ex-GST)
+| Measure | Definition |
+|---|---|
+| booked | `net_ex_gst` of every line whose order was not CANCELLED or VOIDED (the e-commerce team's number) |
+| RTO | `net_ex_gst` of lines on orders returned to origin (refused or undeliverable) |
+| refund | refund on returned units ÷ (1 + the line's GST rate) |
+| realised | booked − RTO − refund: the revenue the business kept. booked − RTO − refunds = realised is a warehouse test |
+| realised cost / margin | units kept × current unit cost; returned and RTO units are assumed restocked |
+
+### How the customer history is built
+- A new version opens at each logged change (city move or tier upgrade); the first version is open from 1900-01-01 so that every
+  order finds one. Orders join with `ASOF JOIN dim_customer ON customer_id = ... AND order_ts >= valid_from`; a test checks this gives
+  the same version as `order_ts >= valid_from AND order_ts < valid_to`.
+- Tier before the first upgrade is Silver. The tier rule (Gold at Rs 20,000 of completed spend, Platinum at Rs 60,000, applied two
+  hours after the qualifying order) reproduces all 4,219 logged upgrades to within a minute. The CRM master shows 20 upgrades the log
+  never recorded (the master was refreshed after the log was cut); their dates come from the same rule.
+- The change log stores only the new city. A mover's earlier city is inferred from the store city they shopped in most before the
+  move (601 movers, all correct against the answer key); the other 3,111 movers had no store orders before the move and get
+  `Unknown`, which touches 1,585 orders (1.51% of customer sales).
