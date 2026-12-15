@@ -6,8 +6,8 @@ project builds the company's first analytics warehouse from the raw extracts and
 leadership team in **DuckDB SQL** (CTEs, window functions, slowly changing dimensions), with every answer reconciled
 to finance totals.
 
-> Status: **in progress, day 1 of 7** (week of 14–20 Dec 2026). Today: business problem, source data, staging and
-> cleaning pipeline, data-quality notebook.
+> Status: **in progress, day 2 of 7** (week of 14–20 Dec 2026). Done: business problem, source data, staging and cleaning
+> pipeline (Mon); star-schema warehouse with an SCD Type 2 customer dimension, 37 warehouse tests and the first EDA (Tue).
 
 ## The business problem
 
@@ -135,12 +135,63 @@ exits with an error if any of its 28 validation checks fails. Notebook `01_data_
 ![Marketplace prices without GST](images/01_marketplace_price_gap.png)
 ![App orders by hour](images/01_app_orders_by_hour.png)
 
+## Day 2: the warehouse and a first look at the business
+
+`src/build_warehouse.py` builds a star schema in DuckDB SQL from the clean tables: five dimensions (date, store, product,
+effective-dated price, **SCD Type 2 customer**) and five facts (sales at order-line grain, orders, payments, shipments, returns).
+It stops if any of its **37 tests** fails: primary and foreign keys, row conservation, tie-outs to the clean tables to the paisa,
+SCD2 integrity (one current version, no gaps or overlaps, current version = CRM), and as-of joins for price and GST.
+Notebook `02_warehouse_eda.ipynb` tours it. Grain, keys and measures are in the [data dictionary](docs/data_dictionary.md#warehouse-datawarehouse-parquet-built-by-srcbuild_warehousepy).
+
+**Rebuilding customer history the CRM does not keep**
+
+The CRM holds only each customer's current city and tier, and its change log stores only the new value. Two gaps, two rules:
+- **Tier before an upgrade.** Tiers are earned from spend, so everyone starts Silver. The tier rule (Gold at Rs 20,000 of completed
+  spend, Platinum at Rs 60,000) reproduces **all 4,219 logged upgrades to within a minute**, and dates the **20 upgrades** the CRM master
+  shows but the log never recorded.
+- **City before a move.** Inferred from the store city a mover shopped in most before moving: 601 movers, **all correct** against the
+  answer key. The other 3,111 had no store orders before moving and are left as `Unknown`, which touches 1.51% of customer sales.
+
+Why it matters: a Type 1 dimension (overwrite with current values) would credit Gold members with **3.2x** the sales they made while
+Gold (Rs 9.81 crore vs Rs 3.04 crore) and file **31.96%** of customer sales under the wrong tier.
+
+**First findings** (all from the notebook)
+
+| | FY25 | FY26 |
+|---|---:|---:|
+| Orders (not cancelled) | 49,213 | 72,474 |
+| Booked sales ex-GST | Rs 15.92 cr | Rs 23.94 cr |
+| RTO | Rs 0.13 cr | Rs 0.19 cr |
+| Refunds on returns | Rs 0.51 cr | Rs 0.74 cr |
+| **Realised sales ex-GST** | **Rs 15.28 cr** | **Rs 23.01 cr (+50.6%)** |
+| Realised gross margin | 34.8% | 37.0% |
+
+- **Diwali drives the year.** October is the peak month in both years. Aligned by days to Diwali rather than by date, the two seasons
+  have the same shape: the 7-day average peaks at **2.89x** baseline (FY25) and **2.83x** (FY26) two to four days before the festival,
+  then falls below baseline (lows of 0.86x and 0.82x) 5–25 days after it.
+
+  ![Diwali aligned](images/02_diwali_aligned.png)
+
+- **Weekends** book 30% more than weekdays. Store baskets are the largest (median Rs 2,631 ex-GST vs Rs 2,115 on the website).
+- **Returns:** Bedding & Bath has the highest online return rate (7.4% of delivered units); in every category the store rate is
+  33–42% of the online rate. Home Decor has the lowest margin (32.4%).
+
+  ![Category margin vs returns](images/02_category_margin_returns.png)
+
+- **Customers:** half of identified customers ordered once in two years; the top 10% make **39.2%** of customer sales. The median
+  gap between orders is 48 days. Guests (no loyalty number) make 51.6% of store sales, so store-customer analyses see only half the store.
+
+![Monthly realised sales](images/02_monthly_realised_sales.png)
+
+Questions these raise for the SQL deep-dive: why margin rose between the years (mix, price changes or the GST cut), whether Gold
+customers really spend more once tier is taken at order time (Q11), and how much of the growth is like-for-like (Q3).
+
 ## Week plan
 
 | Day | Focus | Status |
 |---|---|---|
 | Mon | Business problem, 24 questions, source data, staging and cleaning pipeline, data-quality notebook | done |
-| Tue | Warehouse: star schema (SCD2 customer, effective-dated price and tax, line-grain facts), first EDA | |
+| Tue | Warehouse: star schema (SCD2 customer, effective-dated price and tax, line-grain facts), first EDA | done |
 | Wed | SQL deep-dive: the 24 questions | |
 | Thu | Validation: warehouse tests, reconciliation to source, query plans; statistics for the pricing questions | |
 | Fri | Query-console dashboard: pick a question, see the answer, the chart and the SQL | |
@@ -151,7 +202,7 @@ exits with an error if any of its 28 validation checks fails. Notebook `01_data_
 
 ```bash
 pip install -r requirements.txt
-./run_all.sh      # generate extracts -> clean (stops if a check fails) -> build and execute notebooks
+./run_all.sh      # generate extracts -> clean -> warehouse (each stops if a check fails) -> build and execute notebooks
 ```
 
 ## Project structure
@@ -159,9 +210,11 @@ pip install -r requirements.txt
 ```
 src/generate_data.py      seeded source-system extracts + answer key
 src/clean.py              staging and cleaning in DuckDB SQL, DQ log, quarantine, validation
+src/build_warehouse.py    star schema (SCD2 customer, effective-dated price and GST, facts) + 37 tests
 src/build_notebooks.py    notebook sources; src/run_notebooks.py executes them (nbclient)
 data/clean/               clean tables (Parquet), dq_log.csv, validation.json, quarantine.parquet
-data/truth/injected.json  what the generator injected (used only for scoring)
+data/warehouse/           dimensions and facts (Parquet), tests.json
+data/truth/               what the generator injected, and true pre-move cities (used only for scoring)
 docs/data_dictionary.md   sources, traps, clean tables and definitions
 notebooks/                executed notebooks
 images/                   charts
