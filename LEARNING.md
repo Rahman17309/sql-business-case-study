@@ -77,3 +77,74 @@ A: For this project the point is the warehouse and the SQL, and I needed problem
 people, a tax change on a known date. A seeded generator gives realistic shape and an answer key, so I can score the cleaning
 instead of hoping it worked. The limits are stated: the behaviour is modelled, so findings describe the model, and the method is
 what transfers to real data.
+
+## Day 2 (Tue 15 Dec 2026): the warehouse and a first look at the business
+
+### What I did
+- Wrote `src/build_warehouse.py`: a star schema in DuckDB SQL with five dimensions (date, store, product, effective-dated price,
+  SCD Type 2 customer) and five facts (sales at order-line grain, orders, payments, shipments, returns), plus 37 tests that stop the
+  build if any fails.
+- Rebuilt customer history the CRM does not keep: tier before each upgrade (from the spend rule, which reproduces all 4,219 logged
+  upgrades to within a minute and dates 20 that the log missed) and city before each move (inferred from store visits; 601 movers,
+  all correct against the answer key; 3,111 left as Unknown).
+- Added four sales measures (booked, RTO, refund, realised) so the e-commerce team's number and finance's number both live in one
+  table, with booked − RTO − refunds = realised as a test.
+- Notebook 02: schema and tests, SCD2 vs Type 1, the FY bridge, monthly trend, Diwali aligned by days to the festival, weekday and
+  basket patterns, category margin vs return rate, and customer concentration.
+
+### Key concepts
+- **Grain first.** Every table gets one sentence: "one row per ...". `fact_sales` is one row per order line, `fact_orders` one row per
+  order. Shipping fees and order counts come from the order grain; product measures from the line grain. Mixing them is how totals
+  get counted once per line.
+- **SCD Type 2.** Instead of overwriting a customer's city or tier, close the old row (`valid_to`) and open a new one (`valid_from`).
+  Facts store the surrogate key of the version in force at order time. Checks: one current row per customer, versions contiguous,
+  current row equals the source system.
+- **ASOF JOIN.** `ASOF JOIN dim ON fact.id = dim.id AND fact.ts >= dim.valid_from` picks the latest version that started at or before
+  the event, without needing `valid_to`. I tested that it gives the same answer as the classic `BETWEEN valid_from AND valid_to` join.
+- **Filling history with a rule, then scoring the rule.** When the source only logs new values, the old value has to come from
+  somewhere. A business rule (tier thresholds) can be checked against the history that *was* logged before trusting it for the
+  history that wasn't. An inference (city from store visits) should be scored, and should say "Unknown" rather than guess.
+- **Splitting effective-dated ranges.** A shelf-price period can straddle a GST change. Joining the two range tables on overlap
+  (`a.from <= b.to AND b.from <= a.to`) and taking `greatest(from)`, `least(to)` gives periods with one price and one tax rate each.
+- **Unknown and guest members.** Facts never carry a NULL foreign key: guests point to member 0 and IDs missing from the CRM to −1,
+  so inner joins keep every sale and the reason is visible.
+- **Align seasonal events by event time.** Diwali moved 11 days between the years, so October vs October compares the build-up with
+  the lull. Indexing days to Diwali shows the two seasons have the same shape (peaks of 2.89x and 2.83x baseline).
+
+### Interview Q&A
+
+**Q: What is a slowly changing dimension, and when do you need Type 2 rather than Type 1?**
+A: An attribute that changes over time, like a customer's city or loyalty tier. Type 1 overwrites it, so history is reported under
+today's value. Type 2 keeps a row per version with valid-from and valid-to dates, and each fact points to the version in force at the
+time. You need Type 2 whenever a question is "at the time": sales by the tier a customer held when they bought. Here, Type 1 would
+have credited Gold members with 3.2x the sales they actually made while Gold, because most of their spend came before the upgrade.
+
+**Q: How do you test a Type 2 dimension?**
+A: Exactly one current row per business key; no gaps or overlaps between consecutive versions (each `valid_to` equals the next
+`valid_from`); the current row matches the source system; every fact finds exactly one version. I run the same lookup two ways, ASOF
+and BETWEEN, and require identical keys.
+
+**Q: The source only logs new values. How do you know what a customer's tier was before an upgrade?**
+A: From the business rule, but only after checking the rule against the history I do have. The spend thresholds reproduced every one
+of the 4,219 logged upgrades to within a minute, so I trusted the rule for the 20 upgrades the log missed and for "Silver before the
+first upgrade". For the city before a move there is no rule, so I inferred it from store visits, scored it against the answer key
+(601 of 601 correct) and left the rest as Unknown, then measured what Unknown touches (1.51% of customer sales).
+
+**Q: What is a surrogate key and why not use the customer ID?**
+A: A warehouse-generated key, one per dimension row. With Type 2 a customer has several rows, so the natural ID is no longer unique.
+Surrogate keys also let you add special members (guest, unknown) and keep facts stable if the source re-keys.
+
+**Q: Finance says FY26 revenue is Rs 23.01 crore; the e-commerce team says Rs 23.94 crore. Who is right?**
+A: Both, for different definitions. Booked sales count every order not cancelled. Realised sales subtract parcels returned to origin
+(Rs 0.19 crore) and refunds on returns (Rs 0.74 crore). I keep all four measures in the fact table, test that booked − RTO − refunds
+= realised, and label every chart with which one it uses.
+
+**Q: How would you compare festive seasons when the festival moves each year?**
+A: Build a calendar dimension with days-to-event and compare on that axis, normalised to a pre-season baseline. Here October vs
+October would have mixed the Diwali peak with the lull; aligned on the festival, both years peak two to four days before Diwali at
+about 2.8–2.9x baseline and fall below baseline afterwards.
+
+**Q: How do you make sure a warehouse still matches the source after transformations?**
+A: Tests that run on every build: row conservation (fact rows = source rows), sum tie-outs to the paisa (net amount, refunds),
+internal identities (lines + shipping = order total), and foreign keys with no orphans. The build exits with an error if one fails,
+so a broken warehouse never reaches a dashboard.
