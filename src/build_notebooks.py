@@ -346,7 +346,303 @@ print(f"\\n{checks.passed.sum()} of {len(checks)} checks passed")"""),
   product price, and facts at order-line grain, then the first EDA on it."""),
 ]
 
-NOTEBOOKS = {"01_data_quality.ipynb": NB01}
+
+SETUP02 = SETUP + """\
+WH = ROOT / "data/warehouse"
+for f in sorted(WH.glob("*.parquet")):
+    con.execute(f"CREATE VIEW {f.stem} AS SELECT * FROM read_parquet('{f.as_posix()}')")
+crore = lambda x: f"Rs {x / 1e7:,.2f} cr"
+"""
+
+NB02 = [
+    ("md", """\
+# 02 · The warehouse, and a first look at the business
+
+**Question for this notebook:** does the star schema hold together (grain, keys, history, tie-out to the clean tables), and what does
+HomeCo's business look like once every number comes from one place?
+
+`src/build_warehouse.py` builds the schema in DuckDB SQL from the clean tables and stops if any of its tests fails. This notebook
+reads only the warehouse (and, in section 3, the answer key to score one inference)."""),
+    ("code", SETUP02),
+    ("md", """\
+## 1. The schema
+Five dimensions and five facts. The grain is the first thing to agree on: `fact_sales` is one row per order **line**, `fact_orders` one
+row per order, so order-level measures (shipping, order counts) come from `fact_orders` and product measures from `fact_sales`.
+
+```
+                 dim_date ──┐            ┌── dim_product ──< dim_price (sku, valid_from → valid_to, GST rate in force)
+                            │            │
+ dim_customer (SCD2) ──< fact_sales >────┤        fact_orders ──< fact_payments
+   customer_sk = version    │            └── dim_store        fact_orders ──< fact_shipments
+   0 = guest, -1 = not in CRM                                  fact_sales  ──< fact_returns
+```"""),
+    ("code", """\
+grain = {"dim_date": "calendar day", "dim_store": "store", "dim_product": "SKU", "dim_price": "SKU price period (split at GST changes)",
+         "dim_customer": "customer version (SCD2)", "fact_sales": "order line", "fact_orders": "order",
+         "fact_payments": "payment event", "fact_shipments": "shipment", "fact_returns": "returned line"}
+schema = pd.DataFrame([{"table": t, "grain": g, "rows": con.sql(f"SELECT count(*) FROM {t}").fetchall()[0][0],
+                        "columns": len(con.sql(f"SELECT * FROM {t} LIMIT 0").columns)} for t, g in grain.items()])
+print(schema.to_string(index=False))"""),
+    ("md", "## 2. Warehouse tests\nKeys, foreign keys, row conservation, tie-outs to the paisa, SCD2 integrity, price and tax as-of joins."),
+    ("code", """\
+tests = pd.DataFrame(json.loads((WH / "tests.json").read_text()))
+print(tests.to_string(index=False))
+print(f"\\n{tests.passed.sum()} of {len(tests)} tests passed")"""),
+    ("md", """\
+## 3. The customer dimension remembers history (SCD Type 2)
+The CRM keeps only a customer's **current** city and tier, and its change log stores only the **new** value. A Type 1 dimension
+(overwrite) would file a customer's 2024 orders under the city they moved to in 2025, and under the Gold tier they earned months later.
+The Type 2 dimension opens a new version at every change, and each order joins to the version in force when it was placed
+(`ASOF JOIN ... ON order_ts >= valid_from`).
+
+Two gaps had to be filled. A mover's city **before** the move is not recorded anywhere, so it is inferred from the store city they
+shopped in most before the move. And 20 upgrades shown in the CRM master are missing from the log (the master was refreshed after
+the log was cut); the tier rule, which reproduces every logged upgrade to within a minute, dates them."""),
+    ("code", """\
+print(sql(\"\"\"
+SELECT city_source, count(*) AS versions, count(DISTINCT customer_id) AS customers
+FROM dim_customer WHERE customer_sk > 0 GROUP BY 1 ORDER BY 2 DESC\"\"\").to_string(index=False))
+print()
+print(sql(\"\"\"
+SELECT version AS versions_per_customer, count(*) AS customers
+FROM (SELECT customer_id, max(version) AS version FROM dim_customer WHERE customer_sk > 0 GROUP BY 1) GROUP BY 1 ORDER BY 1\"\"\").to_string(index=False))
+
+# score the pre-move city inference against the generator's answer key
+con.execute(f"CREATE VIEW truth_moves AS SELECT * FROM read_csv('{(TRUTH / 'city_moves.csv').as_posix()}')")
+score = sql(\"\"\"
+WITH t AS (SELECT x.customer_id, any_value(m.home_city) AS home_city
+           FROM truth_moves m JOIN customer_xref x ON x.source_customer_id = m.true_customer_id GROUP BY 1),
+first_version AS (SELECT customer_id, city, city_source FROM dim_customer WHERE version = 1 AND customer_sk > 0)
+SELECT CASE WHEN f.city_source LIKE 'unknown%' THEN 'left as Unknown (no store orders before the move)'
+            WHEN f.city = t.home_city THEN 'inferred correctly' ELSE 'inferred wrongly' END AS outcome,
+       count(*) AS movers
+FROM t JOIN first_version f USING (customer_id) GROUP BY 1 ORDER BY 2 DESC\"\"\")
+print()
+print(score.to_string(index=False))
+inferred = score[score.outcome.str.startswith("inferred")].movers.sum()
+print(f"\\nprecision of the inference where it was made: {score.set_index('outcome').movers.get('inferred correctly', 0) / inferred:.1%}")
+# 'Unknown' only matters where an order points at that version
+unk = sql(\"\"\"
+SELECT count(DISTINCT d.customer_id) AS movers_with_unknown_city_orders, count(DISTINCT fs.order_id) AS orders,
+       round(sum(fs.realised_ex_gst) / 1e5, 2) AS realised_lakh,
+       round(100 * sum(fs.realised_ex_gst) / (SELECT sum(realised_ex_gst) FROM fact_sales WHERE customer_sk > 0), 2) AS pct_of_customer_sales
+FROM fact_sales fs JOIN dim_customer d USING (customer_sk) WHERE d.city = 'Unknown' AND d.customer_sk > 0\"\"\")
+print()
+print(unk.to_string(index=False))"""),
+    ("md", "One customer's history: the rows a Type 1 dimension would have overwritten."),
+    ("code", """\
+example = con.sql(\"\"\"
+SELECT customer_id FROM dim_customer WHERE customer_sk > 0 AND city_source = 'inferred from store orders'
+  AND customer_id IN (SELECT customer_id FROM dim_customer WHERE loyalty_tier = 'Gold')
+ORDER BY customer_id LIMIT 1\"\"\").fetchall()[0][0]
+print(sql(f\"\"\"
+SELECT customer_sk, version, city, loyalty_tier, city_source, valid_from, valid_to, is_current
+FROM dim_customer WHERE customer_id = '{example}' ORDER BY version\"\"\").to_string(index=False))
+print()
+print(sql(f\"\"\"
+SELECT fo.order_ts, fo.channel, fo.store_id, round(fo.net_ex_gst) AS net_ex_gst, d.city AS city_then, d.loyalty_tier AS tier_then
+FROM fact_orders fo JOIN dim_customer d USING (customer_sk) WHERE fo.customer_id = '{example}' ORDER BY fo.order_ts\"\"\").to_string(index=False))"""),
+    ("md", "How much would a Type 1 dimension misreport? Realised sales by the attribute **at order time** vs the **current** value."),
+    ("code", """\
+drift = sql(\"\"\"
+WITH s AS (
+    SELECT fs.realised_ex_gst, d.city AS city_then, d.loyalty_tier AS tier_then, cur.city AS city_now, cur.loyalty_tier AS tier_now
+    FROM fact_sales fs
+    JOIN dim_customer d ON d.customer_sk = fs.customer_sk
+    JOIN dim_customer cur ON cur.customer_id = d.customer_id AND cur.is_current
+    WHERE fs.customer_sk > 0)
+SELECT round(100 * sum(realised_ex_gst) FILTER (WHERE city_then <> city_now) / sum(realised_ex_gst), 2) AS pct_sales_city_differs,
+       round(100 * sum(realised_ex_gst) FILTER (WHERE city_then <> city_now AND city_then <> 'Unknown') / sum(realised_ex_gst), 2) AS pct_known_other_city,
+       round(100 * sum(realised_ex_gst) FILTER (WHERE tier_then <> tier_now) / sum(realised_ex_gst), 2) AS pct_sales_tier_differs,
+       round(sum(realised_ex_gst) FILTER (WHERE tier_now = 'Gold') / 1e7, 2) AS gold_now_crore,
+       round(sum(realised_ex_gst) FILTER (WHERE tier_then = 'Gold') / 1e7, 2) AS gold_at_order_time_crore
+FROM s\"\"\")
+print(drift.to_string(index=False))
+d = drift.iloc[0]
+print(f"\\nA Type 1 dimension would credit Gold members with {d.gold_now_crore / d.gold_at_order_time_crore:.1f}x the sales they made while Gold.")"""),
+    ("md", """\
+## 4. From booked to realised sales
+`fact_sales` carries four measures so that every team's number has a place: **booked** (every order not cancelled, the
+e-commerce team's view), minus **RTO** (parcels refused at the door), minus **refunds** on returns, equals **realised** sales,
+the revenue the business kept. All ex-GST."""),
+    ("code", """\
+fy_bridge = sql(\"\"\"
+SELECT d.fy,
+       count(DISTINCT fs.order_id) FILTER (WHERE fs.booked_ex_gst > 0) AS orders,
+       round(sum(fs.booked_ex_gst) / 1e7, 2) AS booked_cr,
+       round(sum(fs.rto_ex_gst) / 1e7, 2) AS rto_cr,
+       round(sum(fs.refund_ex_gst) FILTER (WHERE fs.status IN ('DELIVERED', 'COMPLETED')) / 1e7, 2) AS refunds_cr,
+       round(sum(fs.realised_ex_gst) / 1e7, 2) AS realised_cr,
+       round(100 * sum(fs.realised_margin_ex_gst) / sum(fs.realised_ex_gst), 1) AS margin_pct
+FROM fact_sales fs JOIN dim_date d USING (date_key) GROUP BY 1 ORDER BY 1\"\"\")
+print(fy_bridge.to_string(index=False))
+g = fy_bridge.set_index("fy")
+print(f"\\nrealised growth FY26 vs FY25: {g.realised_cr['FY26'] / g.realised_cr['FY25'] - 1:+.1%};"
+      f" booked growth: {g.booked_cr['FY26'] / g.booked_cr['FY25'] - 1:+.1%}")
+print(f"RTO + refunds take {100 * (1 - g.realised_cr.sum() / g.booked_cr.sum()):.1f}% of booked sales over the two years")"""),
+    ("md", "## 5. Monthly trend: FY26 against FY25, month by month"),
+    ("code", """\
+m = sql(\"\"\"
+WITH m AS (
+    SELECT d.fy, d.fiscal_month, any_value(strftime(d.month_start, '%b')) AS mon, sum(fs.realised_ex_gst) AS realised
+    FROM fact_sales fs JOIN dim_date d USING (date_key) GROUP BY 1, 2)
+SELECT fy, fiscal_month, mon, round(realised / 1e5, 1) AS realised_lakh,
+       round(100 * (realised / lag(realised) OVER (PARTITION BY fiscal_month ORDER BY fy) - 1), 1) AS yoy_pct
+FROM m ORDER BY fy, fiscal_month\"\"\")
+wide = m.pivot(index=["fiscal_month", "mon"], columns="fy", values="realised_lakh").reset_index()
+wide["yoy_pct"] = m[m.fy == "FY26"].yoy_pct.values
+print(wide.to_string(index=False))
+peak = m.loc[m.groupby("fy").realised_lakh.idxmax()][["fy", "mon", "realised_lakh"]]
+print("\\npeak month per FY:"); print(peak.to_string(index=False))
+fig, ax = plt.subplots(figsize=(8.5, 3.6))
+for fy_, col, lw in [("FY25", MUTED, 1.8), ("FY26", ACCENT, 2.4)]:
+    sub = m[m.fy == fy_]
+    ax.plot(sub.fiscal_month, sub.realised_lakh, color=col, lw=lw, marker="o", ms=3.5)
+    ax.text(12.15, sub.realised_lakh.iloc[-1], fy_, color=col, va="center", fontsize=9, fontweight="bold")
+ax.set_xticks(range(1, 13), wide.mon); ax.set_xlim(0.7, 12.8)
+ax.set_ylabel("realised sales ex-GST (Rs lakh)")
+ax.set_title(f"FY26 realised sales {g.realised_cr['FY26'] / g.realised_cr['FY25'] - 1:+.0%} on FY25; both years peak in {peak.mon.iloc[1]}",
+             loc="left", fontsize=11)
+fig.tight_layout(); fig.savefig(IMG / "02_monthly_realised_sales.png"); plt.show()"""),
+    ("md", """\
+## 6. Diwali, aligned by days to Diwali
+Diwali fell on 31 Oct 2024 and 20 Oct 2025, eleven days apart, so comparing October with October mixes the festive build-up with the
+post-Diwali lull. `dim_date.days_to_diwali` aligns the two seasons. Booked sales (the demand signal) as a 7-day centred average."""),
+    ("code", """\
+dw = sql(\"\"\"
+WITH daily AS (
+    SELECT d.fy, d.days_to_diwali, d.date, coalesce(sum(fs.booked_ex_gst), 0) AS booked
+    FROM dim_date d LEFT JOIN fact_sales fs USING (date_key)
+    WHERE d.days_to_diwali BETWEEN -63 AND 33 GROUP BY ALL),
+base AS (SELECT fy, avg(booked) AS base FROM daily WHERE days_to_diwali BETWEEN -63 AND -43 GROUP BY 1)
+SELECT fy, days_to_diwali, date, booked,
+       avg(booked) OVER (PARTITION BY fy ORDER BY days_to_diwali ROWS BETWEEN 3 PRECEDING AND 3 FOLLOWING) / base AS idx_7d
+FROM daily JOIN base USING (fy) ORDER BY fy, days_to_diwali\"\"\")
+dw = dw[dw.days_to_diwali.between(-60, 30)]
+pk = dw.loc[dw.groupby("fy").idx_7d.idxmax()][["fy", "days_to_diwali", "date", "idx_7d"]]
+lull = dw[dw.days_to_diwali.between(5, 25)].groupby("fy").idx_7d.min().round(2)
+print("peak of the 7-day average, indexed to the baseline (60 to 43 days before Diwali = 1.0):")
+print(pk.assign(idx_7d=pk.idx_7d.round(2)).to_string(index=False))
+print("\\nlowest point 5-25 days after Diwali:"); print(lull.to_string())
+fig, ax = plt.subplots(figsize=(8.5, 3.6))
+for fy_, col in [("FY25", MUTED), ("FY26", ACCENT)]:
+    sub = dw[dw.fy == fy_]
+    ax.plot(sub.days_to_diwali, sub.idx_7d, color=col, lw=2.2)
+    r = pk[pk.fy == fy_].iloc[0]
+    ax.annotate(f"{fy_}: {r.idx_7d:.2f}x, {abs(r.days_to_diwali)} days before", (r.days_to_diwali, r.idx_7d),
+                xytext=(-10, 6 if fy_ == "FY25" else -16), textcoords="offset points", color=col, fontsize=9, ha="right")
+ax.set_ylim(top=dw.idx_7d.max() + .35)
+ax.axvline(0, color=INK, lw=.8); ax.text(0.8, ax.get_ylim()[0] + .05, "Diwali", fontsize=9)
+ax.axhline(1, color=INK, lw=.5, ls=":")
+ax.set_xlabel("days to Diwali"); ax.set_ylabel("booked sales, 7-day avg ÷ baseline")
+ax.set_title("Aligned on the festival, the two seasons have the same shape: build-up, peak, then a lull", loc="left", fontsize=11)
+fig.tight_layout(); fig.savefig(IMG / "02_diwali_aligned.png"); plt.show()"""),
+    ("md", "## 7. Weekday pattern and order value by channel"),
+    ("code", """\
+wk = sql(\"\"\"
+WITH daily AS (SELECT d.date, d.day_name, d.iso_dow, sum(fo.net_ex_gst) FILTER (WHERE NOT fo.is_cancelled) AS booked
+               FROM dim_date d JOIN fact_orders fo USING (date_key) GROUP BY ALL)
+SELECT day_name, round(avg(booked) / 1e5, 2) AS avg_booked_lakh,
+       round(avg(booked) / avg(avg(booked)) OVER (), 2) AS index_vs_avg_day
+FROM daily GROUP BY day_name, iso_dow ORDER BY iso_dow\"\"\")
+print(wk.to_string(index=False))
+weekend_lift = wk.avg_booked_lakh[5:].mean() / wk.avg_booked_lakh[:5].mean() - 1
+print(f"\\nan average weekend day books {weekend_lift:+.0%} on an average weekday")
+print()
+aov = sql(\"\"\"
+SELECT channel, count(*) AS orders,
+       round(avg(net_ex_gst)) AS mean_aov, round(quantile_cont(net_ex_gst, 0.5)) AS median_aov,
+       round(quantile_cont(net_ex_gst, 0.9)) AS p90_aov, round(avg(units), 2) AS units_per_order,
+       round(100 * avg((coupon_code IS NOT NULL)::INT), 1) AS coupon_pct
+FROM fact_orders WHERE NOT is_cancelled GROUP BY 1 ORDER BY mean_aov DESC\"\"\")
+print(aov.to_string(index=False))"""),
+    ("md", "## 8. Categories: where the margin is made and where it leaks back"),
+    ("code", """\
+cat = sql(\"\"\"
+SELECT p.category,
+       round(sum(fs.realised_ex_gst) / 1e7, 2) AS realised_cr,
+       round(100 * sum(fs.realised_ex_gst) / sum(sum(fs.realised_ex_gst)) OVER (), 1) AS share_pct,
+       round(100 * sum(fs.realised_margin_ex_gst) / sum(fs.realised_ex_gst), 1) AS margin_pct,
+       round(100 * sum(fs.returned_qty) FILTER (WHERE fs.channel <> 'Store') / sum(fs.qty) FILTER (WHERE fs.channel <> 'Store' AND fs.status = 'DELIVERED'), 1) AS online_return_pct,
+       round(100 * sum(fs.returned_qty) FILTER (WHERE fs.channel = 'Store') / sum(fs.qty) FILTER (WHERE fs.status = 'COMPLETED'), 1) AS store_return_pct
+FROM fact_sales fs JOIN dim_product p USING (product_key) GROUP BY 1 ORDER BY realised_cr DESC\"\"\")
+print(cat.to_string(index=False))
+fig, ax = plt.subplots(figsize=(8.5, 3.8))
+ax.scatter(cat.online_return_pct, cat.margin_pct, s=cat.realised_cr * 90, color=ACCENT, alpha=.55, edgecolor=INK, lw=.6)
+for r in cat.itertuples():
+    ax.annotate(f"{r.category} (Rs {r.realised_cr:.1f} cr)", (r.online_return_pct, r.margin_pct),
+                xytext=(((r.realised_cr * 90) ** .5 / 2 + 4) * (-1 if r.category == "Tableware" else 1), -3),
+                textcoords="offset points", fontsize=8.5, ha="right" if r.category == "Tableware" else "left")
+ax.set_xlabel("online units returned (% of delivered units)"); ax.set_ylabel("realised gross margin (%)")
+ax.xaxis.set_major_formatter(mtick.PercentFormatter(decimals=0)); ax.yaxis.set_major_formatter(mtick.PercentFormatter(decimals=0))
+hi = cat.loc[cat.online_return_pct.idxmax()]
+ax.set_title(f"{hi.category} has the highest online return rate ({hi.online_return_pct:.1f}%); bubble size = realised sales",
+             loc="left", fontsize=11)
+ax.set_xlim(cat.online_return_pct.min() - 1, cat.online_return_pct.max() + 2.6)
+fig.tight_layout(); fig.savefig(IMG / "02_category_margin_returns.png"); plt.show()"""),
+    ("md", "## 9. Customers: how often they come back, and how concentrated sales are"),
+    ("code", """\
+freq = sql(\"\"\"
+WITH c AS (SELECT customer_id, count(*) AS orders, sum(net_ex_gst) AS spend
+           FROM fact_orders WHERE customer_sk > 0 AND NOT is_cancelled GROUP BY 1)
+SELECT CASE WHEN orders >= 5 THEN '5+' ELSE orders::VARCHAR END AS orders_in_two_years, count(*) AS customers,
+       round(100 * count(*) / sum(count(*)) OVER (), 1) AS pct_customers,
+       round(100 * sum(spend) / sum(sum(spend)) OVER (), 1) AS pct_spend
+FROM c GROUP BY 1 ORDER BY 1\"\"\")
+print(freq.to_string(index=False))
+conc = sql(\"\"\"
+WITH c AS (SELECT d.customer_id, sum(fs.realised_ex_gst) AS spend
+           FROM fact_sales fs JOIN dim_customer d USING (customer_sk) WHERE fs.customer_sk > 0 GROUP BY 1),
+r AS (SELECT spend, ntile(10) OVER (ORDER BY spend DESC) AS decile FROM c)
+SELECT decile, count(*) AS customers, round(100 * sum(spend) / sum(sum(spend)) OVER (), 1) AS pct_of_customer_sales
+FROM r GROUP BY 1 ORDER BY 1\"\"\")
+print()
+print(conc.to_string(index=False))
+gaps = sql(\"\"\"
+SELECT round(quantile_cont(days_since_prev_order, 0.5)) AS median_days_between_orders,
+       round(quantile_cont(days_since_prev_order, 0.25)) AS p25, round(quantile_cont(days_since_prev_order, 0.75)) AS p75
+FROM fact_orders WHERE days_since_prev_order IS NOT NULL\"\"\")
+print(); print(gaps.to_string(index=False))
+guest = sql(\"\"\"
+SELECT round(100 * sum(realised_ex_gst) FILTER (WHERE customer_sk = 0) / sum(realised_ex_gst), 1) AS guest_pct_of_sales,
+       round(100 * sum(realised_ex_gst) FILTER (WHERE customer_sk = 0 AND channel = 'Store') / sum(realised_ex_gst) FILTER (WHERE channel = 'Store'), 1) AS guest_pct_of_store_sales
+FROM fact_sales\"\"\")
+print(); print(guest.to_string(index=False))"""),
+    ("md", "## 10. First findings, computed"),
+    ("code", """\
+top = conc.iloc[0]
+one = freq.set_index("orders_in_two_years").loc["1"]
+ch = aov.set_index("channel")
+findings = [
+    f"Realised sales ex-GST: {crore(g.realised_cr['FY25'] * 1e7)} in FY25 and {crore(g.realised_cr['FY26'] * 1e7)} in FY26 "
+    f"({g.realised_cr['FY26'] / g.realised_cr['FY25'] - 1:+.1%}); RTO and refunds take {100 * (1 - g.realised_cr.sum() / g.booked_cr.sum()):.1f}% of booked sales.",
+    f"Gross margin on realised sales: {g.margin_pct['FY25']}% in FY25, {g.margin_pct['FY26']}% in FY26 (current cost, a stated limitation).",
+    f"Diwali: the 7-day average peaks at {pk.idx_7d.iloc[0]:.2f}x baseline in FY25 and {pk.idx_7d.iloc[1]:.2f}x in FY26, "
+    f"{abs(pk.days_to_diwali.iloc[0])} and {abs(pk.days_to_diwali.iloc[1])} days before the festival.",
+    f"{hi.category}: highest online return rate ({hi.online_return_pct:.1f}%); the store rate is "
+    f"{(cat.store_return_pct / cat.online_return_pct).min():.0%}-{(cat.store_return_pct / cat.online_return_pct).max():.0%} of the online rate in every category.",
+    f"Weekends: an average Saturday or Sunday books {weekend_lift:+.0%} on an average weekday.",
+    f"Guests (no loyalty number) make {guest.guest_pct_of_store_sales[0]}% of store sales, so store-customer analyses see only part of the store.",
+    f"{one.pct_customers}% of customers ordered once in two years; the top 10% of customers make {top.pct_of_customer_sales}% of customer sales.",
+    f"A Type 1 customer dimension would credit Gold members with {d.gold_now_crore / d.gold_at_order_time_crore:.1f}x the sales they made while Gold "
+    f"and misfile {d.pct_sales_tier_differs}% of customer sales by tier and {d.pct_sales_city_differs}% by city.",
+    f"Marketplace orders have the highest median value (Rs {ch.median_aov['Marketplace']:,.0f}) vs Store Rs {ch.median_aov['Store']:,.0f}."
+    if ch.median_aov.idxmax() == "Marketplace" else
+    f"Highest median order value: {ch.median_aov.idxmax()} (Rs {ch.median_aov.max():,.0f}); lowest: {ch.median_aov.idxmin()} (Rs {ch.median_aov.min():,.0f}).",
+]
+for f_ in findings:
+    print("-", f_)"""),
+    ("md", """\
+## What this notebook establishes
+- The warehouse passes every test: keys, foreign keys, row conservation, tie-outs to the paisa, SCD2 integrity, and as-of joins for
+  price and GST. Any query tomorrow starts from numbers that already reconcile.
+- History matters: the SCD2 dimension changes which city and tier a meaningful share of sales belongs to, and the two gaps in the CRM
+  history (pre-move city, missing upgrades) are filled by rules that were scored or tested, not guessed.
+- Questions this raises for tomorrow's SQL deep-dive: why margin rose between the years (mix, price changes or the GST cut), whether the
+  Gold uplift survives once tier is taken at order time (Q11), and how much of the FY26 growth comes from new stores vs like-for-like (Q3)."""),
+]
+
+NOTEBOOKS = {"01_data_quality.ipynb": NB01, "02_warehouse_eda.ipynb": NB02}
 
 
 def build(name: str, cells: list[tuple[str, str]]) -> None:
