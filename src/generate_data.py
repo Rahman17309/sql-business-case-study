@@ -582,6 +582,9 @@ def main() -> None:
     ch_out = ch_out[ch_out.changed_at < pd.Timestamp(CRM_EXTRACT)]
     ch_out["changed_at"] = pd.to_datetime(ch_out.changed_at).dt.strftime("%Y-%m-%d %H:%M:%S")
     ch_out[["customer_id", "changed_at", "field", "new_value"]].sort_values("changed_at").to_csv(RAW / "customer_changes.csv", index=False)
+    # answer key for the SCD2 dimension: the city each mover lived in before the move (the CRM log keeps only new values)
+    cust[mover][["customer_id", "home_city", "new_city", "move_date"]].rename(columns={"customer_id": "true_customer_id"}) \
+        .sort_values("true_customer_id").to_csv(TRUTH / "city_moves.csv", index=False)
 
     # (3) test orders on a training till and from QA accounts
     test_n = 64
