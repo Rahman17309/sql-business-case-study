@@ -1,0 +1,187 @@
+[
+ {
+  "test": "dim_date: primary key (date_key) unique and not null",
+  "passed": true,
+  "detail": "730 rows"
+ },
+ {
+  "test": "dim_store: primary key (store_key) unique and not null",
+  "passed": true,
+  "detail": "26 rows"
+ },
+ {
+  "test": "dim_product: primary key (product_key) unique and not null",
+  "passed": true,
+  "detail": "640 rows"
+ },
+ {
+  "test": "dim_customer: primary key (customer_sk) unique and not null",
+  "passed": true,
+  "detail": "53859 rows"
+ },
+ {
+  "test": "dim_price: primary key (sku, valid_from) unique and not null",
+  "passed": true,
+  "detail": "1515 rows"
+ },
+ {
+  "test": "fact_sales: primary key (order_id, line_no) unique and not null",
+  "passed": true,
+  "detail": "214812 rows"
+ },
+ {
+  "test": "fact_orders: primary key (order_id) unique and not null",
+  "passed": true,
+  "detail": "124361 rows"
+ },
+ {
+  "test": "fact_payments: primary key (payment_id) unique and not null",
+  "passed": true,
+  "detail": "135314 rows"
+ },
+ {
+  "test": "fact_shipments: primary key (awb) unique and not null",
+  "passed": true,
+  "detail": "60680 rows"
+ },
+ {
+  "test": "fact_returns: primary key (return_id) unique and not null",
+  "passed": true,
+  "detail": "5840 rows"
+ },
+ {
+  "test": "fact_sales.date_key -> dim_date: every key found",
+  "passed": true,
+  "detail": "0 orphan rows"
+ },
+ {
+  "test": "fact_sales.customer_sk -> dim_customer: every key found",
+  "passed": true,
+  "detail": "0 orphan rows"
+ },
+ {
+  "test": "fact_sales.store_key -> dim_store: every key found",
+  "passed": true,
+  "detail": "0 orphan rows"
+ },
+ {
+  "test": "fact_sales.product_key -> dim_product: every key found",
+  "passed": true,
+  "detail": "0 orphan rows"
+ },
+ {
+  "test": "fact_orders.date_key -> dim_date: every key found",
+  "passed": true,
+  "detail": "0 orphan rows"
+ },
+ {
+  "test": "fact_orders.customer_sk -> dim_customer: every key found",
+  "passed": true,
+  "detail": "0 orphan rows"
+ },
+ {
+  "test": "fact_returns.product_key -> dim_product: every key found",
+  "passed": true,
+  "detail": "0 orphan rows"
+ },
+ {
+  "test": "row conservation: fact_sales = clean order_lines",
+  "passed": true,
+  "detail": "214812 vs 214812"
+ },
+ {
+  "test": "row conservation: fact_orders = clean orders",
+  "passed": true,
+  "detail": "124361 orders"
+ },
+ {
+  "test": "tie-out: fact_sales net amount = clean order_lines (to the paisa)",
+  "passed": true,
+  "detail": "Rs 460572191.82"
+ },
+ {
+  "test": "tie-out: fact_orders lines + shipping = order total",
+  "passed": true,
+  "detail": "max diff 0.0"
+ },
+ {
+  "test": "tie-out: refunds in fact_sales = clean returns",
+  "passed": true,
+  "detail": "Rs 14067932.77"
+ },
+ {
+  "test": "measures: booked - RTO - refunds = realised",
+  "passed": true,
+  "detail": "realised Rs 382940925.69"
+ },
+ {
+  "test": "refunds only on lines that were delivered or completed",
+  "passed": true,
+  "detail": "0 lines"
+ },
+ {
+  "test": "SCD2: one current version per customer",
+  "passed": true,
+  "detail": "0 customers without exactly one"
+ },
+ {
+  "test": "SCD2: versions contiguous (no gaps, no overlaps)",
+  "passed": true,
+  "detail": "0 breaks"
+ },
+ {
+  "test": "SCD2: current version = CRM current city and tier",
+  "passed": true,
+  "detail": "0 mismatches"
+ },
+ {
+  "test": "SCD2: every Gold/Platinum customer has an upgrade event (so 'Silver before first upgrade' holds)",
+  "passed": true,
+  "detail": "0 customers"
+ },
+ {
+  "test": "tier rule reproduces every logged upgrade to within a minute",
+  "passed": true,
+  "detail": "4219 of 4219 logged upgrades"
+ },
+ {
+  "test": "tier rule finds no upgrade the CRM does not show",
+  "passed": true,
+  "detail": "0 upgrades"
+ },
+ {
+  "test": "SCD2: every customer order maps to exactly one version (ASOF = BETWEEN join)",
+  "passed": true,
+  "detail": "0 orders differ"
+ },
+ {
+  "test": "SCD2: no customer order falls to the guest or unknown member",
+  "passed": true,
+  "detail": "0 orders"
+ },
+ {
+  "test": "price: every line has a shelf price in force on the order date",
+  "passed": true,
+  "detail": "0 lines without"
+ },
+ {
+  "test": "price: dim_price periods do not overlap per SKU",
+  "passed": true,
+  "detail": "0 overlaps"
+ },
+ {
+  "test": "tax: GST rate on each line = rate in force for its category on the order date",
+  "passed": true,
+  "detail": "0 lines differ"
+ },
+ {
+  "test": "dim_date covers every order date",
+  "passed": true,
+  "detail": "0 orders outside"
+ },
+ {
+  "test": "order sequence: exactly one first order per customer with sales",
+  "passed": true,
+  "detail": "0 customers"
+ }
+]
