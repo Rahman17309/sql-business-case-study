@@ -6,8 +6,9 @@ project builds the company's first analytics warehouse from the raw extracts and
 leadership team in **DuckDB SQL** (CTEs, window functions, slowly changing dimensions), with every answer reconciled
 to finance totals.
 
-> Status: **in progress, day 2 of 7** (week of 14–20 Dec 2026). Done: business problem, source data, staging and cleaning
-> pipeline (Mon); star-schema warehouse with an SCD Type 2 customer dimension, 37 warehouse tests and the first EDA (Tue).
+> Status: **in progress, day 3 of 7** (week of 14–20 Dec 2026). Done: business problem, source data, staging and cleaning
+> pipeline (Mon); star-schema warehouse with an SCD Type 2 customer dimension, 37 warehouse tests and the first EDA (Tue);
+> the 24 questions answered in SQL, one file each, with 17 tie-out checks (Wed).
 
 ## The business problem
 
@@ -186,13 +187,87 @@ Gold (Rs 9.81 crore vs Rs 3.04 crore) and file **31.96%** of customer sales unde
 Questions these raise for the SQL deep-dive: why margin rose between the years (mix, price changes or the GST cut), whether Gold
 customers really spend more once tier is taken at order time (Q11), and how much of the growth is like-for-like (Q3).
 
+## Day 3: the 24 questions in SQL
+
+Each question is one DuckDB SQL file in [`sql/`](sql/) whose header states the grain, the techniques and the tie-out.
+`src/run_queries.py` runs all 24 (about 1 second in total), saves each answer to `data/answers/qNN.csv` and runs **17 tie-out checks**
+(sales, margin, refunds, cash, receivables back to the warehouse). The run stops if one fails. [Notebook 03](notebooks/03_sql_deep_dive.ipynb)
+shows every answer.
+
+**Techniques used:** CTEs at one grain each, `LAG`/`LEAD`, running and centred moving windows, `RANK` / `NTILE` / `PERCENT_RANK`,
+`FILTER` aggregates, `GROUPING SETS`, `arg_max`, `quantile_cont`, role-playing joins to the SCD2 dimension, point-in-time joins to
+effective-dated prices, range joins to a month-end date spine, and a difference-in-differences with a placebo year.
+
+**One tie-out failed on the first run, and it was a finding.** Cash captured by month was Rs 12.6 lakh short of the payments table. The gap was COD
+and marketplace cash collected in April 2026 for March orders, outside the calendar. It equals the receivable the query reports at
+31 Mar 2026 (Rs 12,59,324), and that is now a check of its own.
+
+### Answers (all from `data/answers/`)
+
+**A. Sales**
+| # | Answer |
+|---|---|
+| 1 | Realised sales **+50.6%** in FY26: orders +47.3%, average order value +2.1%. The growth is volume, not bigger baskets. |
+| 2 | Stores' share of sales fell from 62.0% (FY25 Q1) to 50.9% (FY26 Q4), a drop of 11.1 points. The app gained the most (12.9% → 22.5%). |
+| 3 | Like-for-like stores grew **+27.8%** and made 31% of the increase. Online made 55% and the three new stores 15%. |
+| 4 | Express stores sell Rs 1,704 per sq ft a year, Flagships Rs 1,112. The most productive store per sq ft was **JAI01, the store closed on 31 Dec 2025** (Rs 2,386, +40% vs other Express stores). |
+| 5 | 17–40% of SKUs make 80% of margin in six categories. In Home Decor one SKU (Showpiece 09) makes 83.4% of the category's margin. |
+| 6 | Same definition as notebook 02, same peaks (2.89x and 2.83x baseline). Booked sales in the festival window rose 51.7%. |
+
+![Growth bridge](images/03_growth_bridge.png)
+
+**B. Customers**
+| # | Answer |
+|---|---|
+| 7 | Returning customers made 68.3% of FY26 customer sales (49.3% in FY25, inflated by "new" customers who are really old ones: the data starts in April 2024). |
+| 8 | 365-day repeat rate: 51.0–62.9% by first quarter and channel. Letting `avg()` drop customers with no second order would report **96.3%** instead of 57.2%. |
+| 9 | The top 10% of customers make 39.2% of customer sales (ties to notebook 02). |
+| 10 | Among customers with 2+ orders, omnichannel customers spend Rs 14,998 a year vs Rs 10,981 online-only and Rs 12,182 store-only. |
+| 11 | Spend in the 180 days after a Gold upgrade is 58% below the 180 days before, and 23% below once the order that earned Gold is removed. No evidence yet that Gold lifts spend; a comparison group comes on Thursday. |
+| 12 | 3.25% of customer sales sit in a different city at order time than the customer's current city; cities without a store are overstated by 8–12% when current city is used. |
+
+**C. Pricing, promotions and tax**
+| # | Answer |
+|---|---|
+| 13 | Sale coupons are used on about a third of eligible orders. Coupon discounts cost Rs 39.3 lakh ex-GST over two years; caps bring Diwali's 15% to 13.8–14.0% effective. |
+| 14 | Welcome-coupon customers come back slightly less: 42.7% within 180 days vs 46.4% for full-price first orders. |
+| 15 | Private label passed on **95.4%** of the GST cut; national brands **55.0%** (only 30.9% of their SKUs in full). |
+| 16 | Units in the cut categories rose 20.0% relative to the control categories, but the same weeks in 2024 (no tax change) show 6.3% from Diwali alone. **Net effect: +12.9%.** |
+| 17 | 343 list-price increases averaging 8.8% moved units by 0.0% vs expected. A per-SKU average with a minimum-units filter would have reported −11.9%. |
+
+![GST pass-through](images/03_gst_pass_through.png)
+![GST cut difference-in-differences](images/03_gst_cut_did.png)
+
+**D. Operations**
+| # | Answer |
+|---|---|
+| 18 | Online return rates are 2.4–3.1x the store rates in every category; Bedding & Bath is highest (7.36% online). |
+| 19 | **Courier C is on time 44.5% of the time** (median 5.2 days) vs 70.6% for A and 70.8% for B, and is last in every region. |
+| 20 | 10.29% of COD orders come back undelivered (Rs 26.1 lakh), 1.93% on the marketplace, none prepaid. |
+| 21 | 6.4–9.5% of prepaid attempts fail; in this feed every failed order is paid on retry about 30 seconds later. |
+| 22 | COD orders are cancelled at 6.18%, 1.62x the online average. |
+
+![Courier on-time](images/03_courier_on_time.png)
+
+**E. Order-to-cash**
+| # | Answer |
+|---|---|
+| 23 | Rs 6.1–22.9 lakh is uncollected at each month-end; 88% of it is marketplace settlements in transit. |
+| 24 | Marketplace cash always arrives on a Monday, a median 10 days (at most 13) after delivery; about Rs 6.7 lakh is in transit on an average day. |
+
+![Month-end receivables](images/03_month_end_receivables.png)
+
+**Four answers changed once the trap was handled:** repeat rates (NULLs and censoring), the Gold uplift (the qualifying order), the GST
+volume effect (a festive placebo) and price increases (selection on a good month). Thursday adds confidence intervals for Q16 and Q17,
+a comparison group for Q11, query plans, and reconciliation of the answers back to the source extracts.
+
 ## Week plan
 
 | Day | Focus | Status |
 |---|---|---|
 | Mon | Business problem, 24 questions, source data, staging and cleaning pipeline, data-quality notebook | done |
 | Tue | Warehouse: star schema (SCD2 customer, effective-dated price and tax, line-grain facts), first EDA | done |
-| Wed | SQL deep-dive: the 24 questions | |
+| Wed | SQL deep-dive: the 24 questions, one SQL file each, 17 tie-out checks | done |
 | Thu | Validation: warehouse tests, reconciliation to source, query plans; statistics for the pricing questions | |
 | Fri | Query-console dashboard: pick a question, see the answer, the chart and the SQL | |
 | Sat | Rupee impact, recommendations report, case-study page | |
@@ -202,7 +277,7 @@ customers really spend more once tier is taken at order time (Q11), and how much
 
 ```bash
 pip install -r requirements.txt
-./run_all.sh      # generate extracts -> clean -> warehouse (each stops if a check fails) -> build and execute notebooks
+./run_all.sh      # generate extracts -> clean -> warehouse -> 24 SQL answers (each stops if a check fails) -> notebooks
 ```
 
 ## Project structure
@@ -211,9 +286,12 @@ pip install -r requirements.txt
 src/generate_data.py      seeded source-system extracts + answer key
 src/clean.py              staging and cleaning in DuckDB SQL, DQ log, quarantine, validation
 src/build_warehouse.py    star schema (SCD2 customer, effective-dated price and GST, facts) + 37 tests
+src/run_queries.py        runs sql/q01-q24, saves data/answers, 17 tie-out checks
+sql/                      the 24 business questions, one DuckDB SQL file each
 src/build_notebooks.py    notebook sources; src/run_notebooks.py executes them (nbclient)
 data/clean/               clean tables (Parquet), dq_log.csv, validation.json, quarantine.parquet
 data/warehouse/           dimensions and facts (Parquet), tests.json
+data/answers/             one CSV per question, index.json (titles, grain), checks.json
 data/truth/               what the generator injected, and true pre-move cities (used only for scoring)
 docs/data_dictionary.md   sources, traps, clean tables and definitions
 notebooks/                executed notebooks
