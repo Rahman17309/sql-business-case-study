@@ -154,3 +154,27 @@ Star schema. Facts reference dimensions by surrogate key; the build stops if any
 - The change log stores only the new city. A mover's earlier city is inferred from the store city they shopped in most before the
   move (601 movers, all correct against the answer key); the other 3,111 movers had no store orders before the move and get
   `Unknown`, which touches 1,585 orders (1.51% of customer sales).
+
+## Answers (data/answers), written by `src/run_queries.py`
+
+One CSV per question (`q01.csv` … `q24.csv`), produced by the SQL file of the same number in `sql/`. `index.json` lists each
+question's title, file, grain, techniques, row count and columns (the Friday dashboard reads it). `checks.json` holds the 17 tie-out
+results.
+
+Definitions that the answers add to the ones above:
+
+| Term | Definition | Used in |
+|---|---|---|
+| Like-for-like store | `dim_store.is_lfl`: open before 1 Apr 2024 and never closed (19 stores) | Q3 |
+| Annualised sales per sq ft | FY26 realised sales / months with a sale × 12 / sq ft | Q4 |
+| New customer (in a month) | the customer's first sale in the data (`customer_order_seq = 1`); left-censored at 1 Apr 2024 | Q7 |
+| N-day repeat rate | share of a cohort with a second sale within N days; shown only if the cohort's last first order is N days before 31 Mar 2026 | Q8, Q14 |
+| Omnichannel customer | at least one store sale and one online sale | Q10 |
+| Gold upgrade time | `valid_from` of the customer's first Gold version in `dim_customer` | Q11 |
+| GST pass-through | (1 − price on 22 Sep 2025 / price on 21 Sep 2025) / (1 − 1.05/1.12) | Q15 |
+| Treated / control categories | GST cut 12% → 5% (Cookware, Tableware, Home Decor, Bedding & Bath) / unchanged at 18% | Q16 |
+| Return rate | returned units / units that reached the customer (not cancelled, not RTO) | Q18 |
+| RTO rate | RTO orders / online orders not cancelled | Q20 |
+| Payment failure rate | FAILED / (FAILED + SUCCESS) gateway events, web and app prepaid methods | Q21 |
+| Outstanding at month-end | GST-inclusive value of orders placed by that date, not cancelled or RTO, with no cash captured by that date | Q23 |
+| Settlement lag | marketplace settlement date − delivery date | Q24 |
