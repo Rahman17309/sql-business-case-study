@@ -148,3 +148,82 @@ about 2.8–2.9x baseline and fall below baseline afterwards.
 A: Tests that run on every build: row conservation (fact rows = source rows), sum tie-outs to the paisa (net amount, refunds),
 internal identities (lines + shipping = order total), and foreign keys with no orphans. The build exits with an error if one fails,
 so a broken warehouse never reaches a dashboard.
+
+## Day 3 (Wed 16 Dec 2026): the 24 questions in SQL
+
+### What I did
+- Wrote the 24 leadership questions as 24 standalone DuckDB SQL files in `sql/`. Each header says the grain of the result, the
+  definitions, the techniques and how the answer ties out.
+- Wrote `src/run_queries.py`: registers the warehouse as views, runs every file (about a second in total), saves each answer to
+  `data/answers/`, and runs 17 tie-out checks. If one fails, the run stops.
+- Notebook 03 runs the same code and shows every answer. For four of them it also runs the naive version next to the correct
+  one, and it makes five charts (growth bridge, GST pass-through, DiD with placebo, courier on-time, month-end receivables).
+
+### Key concepts
+- **One CTE per grain.** Aggregate lines to the month in one CTE and orders to the month in another, then join the two monthly
+  results. Counting orders from the line table, or summing order totals after a join to lines, double-counts.
+- **Window functions do the comparisons.** `LAG(x) OVER (PARTITION BY fiscal_month ORDER BY fy)` gives the same month last year;
+  `SUM() OVER (PARTITION BY quarter)` gives a share of total; a running `SUM() OVER (ORDER BY ... ROWS UNBOUNDED PRECEDING)` gives a
+  Pareto curve; `NTILE(10)` gives deciles; `RANK()` partitioned by region ranks stores within their region. Windows cannot be nested,
+  so a share used inside another window is computed one CTE earlier.
+- **NULLs disappear from averages.** `avg((days_to_second <= 90)::INT)` is NULL for a customer who never came back, and `avg()`
+  skips NULLs. The naive 365-day repeat rate was 96.3%; the correct one (one-timers count as "no") is 57.2%.
+- **Censoring.** Left: the data starts in April 2024, so a long-standing customer's first order in the data looks "new". Right: a
+  customer who joined in February has not had 365 days to return. Show a rate only where the whole cohort has been observed.
+- **Selection and regression to the mean.** Gold is earned by a burst of spending, so "before vs after the upgrade" falls even if the tier
+  does nothing (−58%; −23% without the qualifying order). Keeping only SKUs that sold at least 5 units before a price rise selects
+  SKUs that had a good month. The per-SKU average said −11.9%; the pooled ratio of sums says 0.0%.
+- **Difference-in-differences with a placebo.** The GST cut came four weeks before Diwali, and Diwali lifts Home Decor and Tableware
+  (both cut) more than the control categories. Running the same DiD on the same weeks a year earlier gives the festive part (+6.3%).
+  Subtracting it leaves the tax effect (+12.9% instead of +20.0%).
+- **Point-in-time lookups.** The price on 21 Sep and on 22 Sep comes from `DATE 'x' BETWEEN valid_from AND valid_to` on the
+  effective-dated price table. Month-end receivables come from a date spine range-joined to every order placed by that date
+  whose cash had not arrived yet.
+- **Tie-outs are tests, not decoration.** The first run failed: cash by month was Rs 12.6 lakh short of the payments table.
+  The gap was April 2026 cash for March orders, outside the calendar. It equals the 31 March receivable, so it became a check.
+
+### Interview Q&A
+
+**Q: Walk me through how you would compute year-on-year growth by month in SQL.**
+A: Aggregate to one row per month in a CTE, keeping the fiscal year and the fiscal month number. Then
+`value / LAG(value) OVER (PARTITION BY fiscal_month ORDER BY fy) - 1`. Partitioning by month number compares April with April
+even if a month is missing. `LAG(value, 12)` over all rows would silently compare the wrong months if one month had no sales.
+
+**Q: What is the difference between ROW_NUMBER, RANK and DENSE_RANK?**
+A: On ties, ROW_NUMBER still gives 1, 2, 3 (arbitrary unless you add a tie-breaker), RANK gives 1, 1, 3, and DENSE_RANK gives 1, 1, 2.
+For "top N per group" I use ROW_NUMBER with a deterministic tie-breaker, so the output is the same on every run. For a
+league table that people will quote, I use RANK.
+
+**Q: Your repeat-purchase rate looks too good. What do you check?**
+A: Whether people who never came back are in the denominator. A NULL comparison inside `avg()` drops them, which here turned 57% into
+96%. Then censoring: recent cohorts need the full window before they are measured. Then the definition of "new": with history that
+starts at a fixed date, the first months are full of old customers who look new.
+
+**Q: Loyalty members spend more after an upgrade, or less. How would you find out whether the tier causes it?**
+A: Not with before vs after on the upgraded customers alone. The upgrade is triggered by high spend, so they regress to the mean.
+I would compare them with customers who reached nearly the same spend in the same period but did not cross the threshold
+(regression discontinuity or matching), or test the benefit on a random subset. My SQL answer reports the naive gap, the gap
+without the qualifying order, and says a comparison group is needed.
+
+**Q: Explain difference-in-differences and its main assumption.**
+A: Compare the change in the treated group with the change in a control group over the same dates. The control's change stands in
+for what would have happened to the treated group anyway. The assumption is parallel trends. Here it was broken, because Diwali
+lifts the treated categories more, so I measured that gap in the same weeks a year earlier and subtracted it. The result was +20.0%
+before the placebo and +12.9% after.
+
+**Q: How do you show that a SQL answer is right, not just that it runs?**
+A: Tie it to an independent total: sales by month add up to the fact table, channel shares add to 100%, refunds add up to the returns
+fact, cash adds up to the payment fact. Reuse a definition from an earlier analysis and require the same number (Diwali peaks 2.89x
+and 2.83x, top decile 39.2%). And check conservation: sales moved between cities must add to the same total. All of these are code
+that fails the run.
+
+**Q: A list-price increase seems to cut units by 12%. Would you believe it?**
+A: Not before checking the method. Averaging per-SKU ratios of small counts, after keeping only SKUs with enough units before the change,
+picks SKUs that had a good month before. They fall back afterwards whatever the price does. Pooling the events and comparing actual units
+with what the category trend predicts gave 0.0% across 343 increases. Next step: a confidence interval, so "no effect" comes with a
+range.
+
+**Q: How do you compute an as-of balance such as receivables at each month-end?**
+A: Build a spine of month-end dates and join every order placed on or before that date (a range join), then keep the orders whose cash
+had not been captured by that date. Sum per month-end. The last month-end's balance should equal the cash collected after the period,
+which here it did (Rs 12,59,324).
