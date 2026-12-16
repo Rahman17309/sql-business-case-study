@@ -642,7 +642,311 @@ for f_ in findings:
   Gold uplift survives once tier is taken at order time (Q11), and how much of the FY26 growth comes from new stores vs like-for-like (Q3)."""),
 ]
 
-NOTEBOOKS = {"01_data_quality.ipynb": NB01, "02_warehouse_eda.ipynb": NB02}
+SETUP03 = """\
+from pathlib import Path
+import json, sys
+import matplotlib.pyplot as plt
+import matplotlib.ticker as mtick
+import numpy as np
+import pandas as pd
+
+ROOT = Path.cwd().parent if Path.cwd().name == "notebooks" else Path.cwd()
+sys.path.insert(0, str(ROOT / "src"))
+import run_queries as rq                       # the same code that writes data/answers and runs the tie-outs
+
+IMG = ROOT / "images"
+pd.set_option("display.width", 180, "display.max_colwidth", 60, "display.max_columns", 16)
+plt.rcParams.update({"figure.dpi": 110, "savefig.dpi": 150, "axes.spines.top": False, "axes.spines.right": False,
+                     "axes.grid": True, "grid.alpha": .25, "font.size": 10, "svg.hashsalt": "sqlcase"})
+INK, ACCENT, GOOD, BAD, MUTED = "#111827", "#7c3aed", "#059669", "#dc2626", "#9ca3af"
+con = rq.connect()
+sql = lambda s: con.sql(s).df()
+crore = lambda x: f"Rs {x / 1e7:,.2f} cr"
+lakh = lambda x: f"Rs {x / 1e5:,.1f} lakh"
+Q = {p.stem[:3]: p for p in sorted((ROOT / "sql").glob("q*.sql"))}
+def ask(q, show=True):
+    df = sql(Q[q].read_text())
+    if show:
+        print(rq.header(Q[q])["title"]); print(df.to_string(index=False))
+    return df
+"""
+
+NB03 = [
+    ("md", """\
+# 03 · SQL deep-dive: the 24 leadership questions
+
+Every answer below comes from a standalone DuckDB SQL file in `sql/` (one per question, with its grain, techniques and tie-out
+written in the header). `src/run_queries.py` runs the same files, saves the answers to `data/answers/` and stops if any of the
+17 tie-out checks fails, so the numbers in this notebook are the numbers the dashboard will show on Friday.
+
+Measures are ex-GST unless a question is about cash. **Realised** sales = booked − return-to-origin − refunds (what finance reports)."""),
+    ("code", SETUP03),
+    ("md", "## 0. Run all 24 queries and tie them out"),
+    ("code", """\
+answers = rq.run_all(con)
+checks = pd.DataFrame(rq.checks(con, answers))
+print(); print(checks.to_string(index=False))
+assert checks["pass"].all(), "a tie-out failed"
+print(f"\\n{checks['pass'].sum()}/{len(checks)} tie-out checks passed")"""),
+    ("md", "## A. Sales performance\n### Q1 · Monthly sales and FY growth"),
+    ("code", """\
+q1 = ask("q01")
+fy = q1.groupby("fy").agg(orders=("orders", "sum"), booked=("booked_ex_gst", "sum"), realised=("realised_ex_gst", "sum"))
+fy["aov"] = fy.booked / fy.orders
+print(); print(fy.round(0).to_string())
+g_sales, g_orders, g_aov = (fy.loc["FY26"] / fy.loc["FY25"] - 1)[["realised", "orders", "aov"]]
+print(f"\\nFY26 vs FY25: realised {g_sales:+.1%}, orders {g_orders:+.1%}, AOV {g_aov:+.1%}  -> growth is volume, not basket size")"""),
+    ("md", "### Q2 · Channel mix by quarter"),
+    ("code", """\
+q2 = ask("q02")
+mix = q2.pivot(index="fiscal_quarter", columns="channel", values="share_pct")
+print(); print(mix.to_string())
+store_shift = mix["Store"].iloc[-1] - mix["Store"].iloc[0]"""),
+    ("md", """\
+### Q3 · Like-for-like growth
+A store that opened in January 2025 "grows" by over 1,000% simply because it traded 2.5 months in FY25. Growth has to be split
+into like-for-like stores (open all 24 months), store openings and closings, and online."""),
+    ("code", """\
+q3 = ask("q03")
+t = q3.set_index("store_group")
+lfl = t.loc["1 Like-for-like stores"]
+total_growth = t.loc["5 Total", "growth_rs"]
+contrib = (t.drop("5 Total").growth_rs / total_growth * 100).round(1)
+print("\\nshare of the FY26 increase:"); print(contrib.to_string())
+fig, ax = plt.subplots(figsize=(8.2, 3.8))
+labels = ["FY25", "Like-for-like\\nstores", "New stores", "Closed store", "Online", "FY26"]
+vals = [t.loc["5 Total", "fy25_realised"], *t.drop("5 Total").growth_rs.values, t.loc["5 Total", "fy26_realised"]]
+bottom = 0
+for i, (lab, v) in enumerate(zip(labels, vals)):
+    if i in (0, len(vals) - 1):
+        ax.bar(i, v / 1e7, color=INK); bottom = v; txt = f"{v / 1e7:.1f}"
+    else:
+        start = (bottom if i == 1 else start_next)
+        ax.bar(i, v / 1e7, bottom=start / 1e7, color=GOOD if v >= 0 else BAD); start_next = start + v; txt = f"+{v / 1e7:.2f}"
+    ax.text(i, (vals[0] if i == 0 else (start_next if 0 < i < len(vals) - 1 else v)) / 1e7 + 0.4, txt, ha="center", fontsize=9)
+ax.set_xticks(range(len(labels)), labels); ax.set_ylabel("Rs crore, realised ex-GST")
+ax.set_title(f"FY26 growth {t.loc['5 Total', 'growth_pct']:+.1f}%: online adds the most, like-for-like stores grow {lfl.growth_pct:+.1f}%", loc="left")
+ax.set_ylim(0, vals[-1] / 1e7 * 1.12)
+fig.tight_layout(); fig.savefig(IMG / "03_growth_bridge.png"); plt.show()"""),
+    ("md", "### Q4 · Store productivity (FY26, annualised sales per sq ft)"),
+    ("code", """\
+q4 = ask("q04")
+fmt = q4.groupby("format").agg(stores=("store_id", "count"), per_sqft=("format_avg_per_sqft", "first"))
+print(); print(fmt.to_string())
+top = q4.sort_values("annual_sales_per_sqft", ascending=False).iloc[0]
+print(f"\\nHighest sales per sq ft: {top.store_id} {top.store_name} ({top.format}), Rs {top.annual_sales_per_sqft:,.0f}, "
+      f"{top.vs_format_avg_pct:+.0f}% vs its format; months traded in FY26: {top.months_traded}")"""),
+    ("md", "### Q5 · SKU margin concentration"),
+    ("code", "q5 = ask('q05')"),
+    ("md", "### Q6 · Diwali, aligned by days to the festival\nSame definition as notebook 02, so the SQL answer must reproduce its peaks (2.89x and 2.83x)."),
+    ("code", """\
+q6 = ask("q06", show=False)
+pk = q6.loc[q6.groupby("fy").index_7d.idxmax(), ["fy", "days_to_diwali", "date", "index_7d"]]
+print(pk.to_string(index=False))
+fw = q6.groupby("fy").festival_window_to_date.max()
+print(f"\\nBooked sales in the festival window (21 days before to 7 after): FY25 {crore(fw['FY25'])}, FY26 {crore(fw['FY26'])} ({fw['FY26'] / fw['FY25'] - 1:+.1%})")"""),
+    ("md", """\
+## B. Customers
+### Q7 · New vs returning
+The data starts on 1 Apr 2024, so every customer's first order in the data counts as "new", even a customer who has shopped since
+2021. The returning share therefore climbs through FY25 partly because the data is warming up (left-censoring); FY26 is the fair read."""),
+    ("code", """\
+q7 = ask("q07")
+ret = q7.groupby("fy").apply(lambda d: 100 * d.returning_sales.sum() / (d.new_sales.sum() + d.returning_sales.sum()), include_groups=False).round(1)
+print("\\nreturning customers' share of customer sales:", ret.to_dict())"""),
+    ("md", """\
+### Q8 · Repeat rates, censored correctly
+Two traps. (1) Customers who never come back have no second order, so `days_to_second <= 90` is NULL for them and `avg()`
+silently drops them. (2) Recent cohorts have not had 365 days to come back. The query counts one-timers as "no" and shows a rate only
+when the whole cohort quarter has been observed for the full window."""),
+    ("code", """\
+q8 = ask("q08")
+naive = sql(\"\"\"
+WITH f AS (
+    SELECT customer_id, customer_order_seq,
+           date_diff('day', order_date, lead(order_date) OVER (PARTITION BY customer_id ORDER BY customer_order_seq)) AS gap
+    FROM fact_orders WHERE customer_sk > 0 AND customer_order_seq IS NOT NULL)
+SELECT round(100 * avg((gap <= 365)::INT), 1) AS naive_365d_pct,                       -- NULL for one-timers: dropped
+       round(100 * avg(coalesce(gap <= 365, false)::INT) FILTER (WHERE customer_id IN (
+             SELECT customer_id FROM fact_orders WHERE customer_order_seq = 1 AND order_date <= DATE '2025-03-31')), 1) AS correct_365d_pct
+FROM f WHERE customer_order_seq = 1\"\"\")
+print(); print(naive.to_string(index=False))
+r365 = q8.dropna(subset=["repeat_365d_pct"])
+print(f"\\n365-day repeat (FY25 cohorts): {r365.repeat_365d_pct.min()}% to {r365.repeat_365d_pct.max()}% by quarter and first channel")"""),
+    ("md", "### Q9 · Customer concentration (ties to notebook 02: top 10% = 39.2%)"),
+    ("code", "q9 = ask('q09')"),
+    ("md", "### Q10 · Omnichannel vs single-channel\nAn omnichannel customer has two or more orders by definition, so the fair comparison is the second block."),
+    ("code", """\
+q10 = ask("q10")
+two = q10[q10.population.str.startswith("Customers with 2+")].set_index("segment")
+print(f"\\n2+ order customers: omnichannel spend Rs {two.annual_spend['Omnichannel']:,.0f}/yr vs online-only Rs {two.annual_spend['Online only']:,.0f} "
+      f"and store-only Rs {two.annual_spend['Store only']:,.0f}; orders/yr {two.orders_per_year['Omnichannel']} vs "
+      f"{two.orders_per_year['Online only']} and {two.orders_per_year['Store only']}")"""),
+    ("md", """\
+### Q11 · Do customers spend more after a Gold upgrade?
+The tier is taken at order time from the SCD2 dimension. A simple before/after is misleading: Gold is earned by spending Rs 20,000,
+so the 180 days before the upgrade contain the burst of spend that earned it. Removing the qualifying order shrinks the gap, and the
+rest needs a comparison group of customers who did not upgrade (Thursday)."""),
+    ("code", """\
+q11 = ask("q11")
+b, a, bx = q11.avg_spend
+print(f"\\nafter vs before: {a / b - 1:+.1%}; after vs before without the qualifying order: {a / bx - 1:+.1%}")"""),
+    ("md", "### Q12 · City at order time vs current city"),
+    ("code", """\
+q12 = ask("q12")
+print(f"\\n{q12.pct_customer_sales_in_another_city.iloc[0]}% of customer sales belong to a different city at order time than the customer's current city.")"""),
+    ("md", "## C. Pricing, promotions and tax\n### Q13 · Coupon campaigns"),
+    ("code", """\
+q13 = ask("q13")
+print(f"\\nTotal coupon discount cost, ex-GST: {crore(q13.discount_cost_ex_gst.sum())}")"""),
+    ("md", "### Q14 · Welcome-coupon customers vs full-price customers"),
+    ("code", "q14 = ask('q14')"),
+    ("md", """\
+### Q15 · GST cut pass-through
+Full pass-through of a 12% → 5% cut lowers the GST-inclusive shelf price by 1 − 1.05/1.12 = 6.25%."""),
+    ("code", """\
+q15 = ask("q15")
+sku_pt = sql(Q["q15"].read_text().split("SELECT brand_type, coalesce")[0] + "SELECT brand_type, pass_through FROM pt")
+fig, ax = plt.subplots(figsize=(8.2, 3.6))
+bins = np.arange(-0.025, 1.08, 0.05)          # centred on 0%, 5% ... 100%
+for bt, col in [("National brand", ACCENT), ("Private label", GOOD)]:
+    v = sku_pt[sku_pt.brand_type == bt].pass_through.clip(-0.05, 1.05)
+    ax.hist(v, bins=bins, alpha=.75, color=col, label=f"{bt} ({len(v)} SKUs, avg {100 * v.mean():.0f}%)")
+ax.xaxis.set_major_formatter(mtick.PercentFormatter(1.0)); ax.set_xlabel("share of the GST cut passed to the shelf price"); ax.set_ylabel("SKUs")
+nb = q15[(q15.brand_type == "National brand") & (q15.category == "All four categories")].iloc[0]
+ax.set_title(f"Private label passed on the full cut; national brands passed on {nb.avg_pass_through_pct:.0f}% on average", loc="left")
+ax.legend(frameon=False, loc="upper center")
+fig.tight_layout(); fig.savefig(IMG / "03_gst_pass_through.png"); plt.show()"""),
+    ("md", """\
+### Q16 · Did units rise in the categories with the cut? (difference-in-differences)
+The 8 weeks after the cut contain Diwali, which lifts Home Decor and Tableware (both cut) more than the control categories.
+A plain DiD would credit that festive lift to the tax cut, so the same calendar windows a year earlier act as a placebo."""),
+    ("code", """\
+q16 = ask("q16")
+weekly = sql(\"\"\"
+WITH grp AS (SELECT DISTINCT category, gst_rate = 0.05 AS treated FROM tax_rates
+             WHERE effective_from = DATE '2025-09-22' OR (effective_to = DATE '9999-12-31' AND gst_rate = 0.18)),
+x AS (
+    SELECT CASE WHEN d.date >= DATE '2025-04-01' THEN 'FY26' ELSE 'FY25' END AS fy,
+           floor(date_diff('day', CASE WHEN d.date >= DATE '2025-04-01' THEN DATE '2025-09-22' ELSE DATE '2024-09-22' END, d.date) / 7) AS wk,
+           g.treated, s.qty
+    FROM fact_sales s JOIN dim_date d USING (date_key) JOIN dim_product p USING (product_key) JOIN grp g USING (category)
+    WHERE s.booked_ex_gst > 0)
+SELECT fy, wk, sum(qty) FILTER (WHERE treated) / sum(qty) FILTER (WHERE NOT treated) AS ratio
+FROM x WHERE wk BETWEEN -8 AND 7 GROUP BY ALL ORDER BY fy, wk\"\"\")
+weekly["idx"] = weekly.groupby("fy").ratio.transform(lambda r: r / r[weekly.loc[r.index, "wk"] < 0].mean())
+fig, ax = plt.subplots(figsize=(8.2, 3.6))
+for fy_, col, lab in [("FY25", MUTED, "2024, same weeks (no tax change)"), ("FY26", ACCENT, "2025, GST cut on 22 Sep")]:
+    w = weekly[weekly.fy == fy_]; ax.plot(w.wk, w.idx, marker="o", ms=3.5, color=col, lw=2); ax.text(7.2, w.idx.iloc[-1], lab, color=col, va="center", fontsize=9)
+ax.axvline(-0.5, color=INK, lw=.8, ls="--"); ax.axhline(1, color=INK, lw=.6)
+ax.set_xlabel("weeks from 22 Sep"); ax.set_ylabel("treated / control units\\n(pre-period = 1)"); ax.set_xlim(-8.5, 13)
+net = q16.net_of_placebo_pct.iloc[0]
+ax.set_title(f"Units in the cut categories rose {net:+.1f}% relative to control, net of the festive placebo", loc="left")
+fig.tight_layout(); fig.savefig(IMG / "03_gst_cut_did.png"); plt.show()"""),
+    ("md", """\
+### Q17 · Units before and after a list-price increase
+The obvious method (average each SKU's log change in units, keeping only SKUs with at least 5 units before) selects SKUs that
+had a good month before the change, and they fall back the month after whatever the price did. The query pools the events instead
+(ratio of sums against the category's own change)."""),
+    ("code", """\
+q17 = ask("q17")
+naive17 = sql(Q["q17"].read_text().split("r AS (")[0] + \"\"\"
+r AS (SELECT ln(sku_after / sku_before) - ln(cat_after / cat_before) AS d FROM w WHERE sku_before >= 5 AND sku_after > 0)
+SELECT count(*) AS events, round(100 * (exp(avg(d)) - 1), 1) AS naive_net_change_pct FROM r\"\"\")
+print(); print(naive17.to_string(index=False))
+allp = q17.set_index("price_increase").loc["4 All increases"]
+print(f"\\npooled: {int(allp.events)} increases averaging {allp.avg_increase_pct}%, units {allp.net_change_pct + 0.0:+.1f}% vs expected -> no measurable volume loss")"""),
+    ("md", "## D. Operations\n### Q18 · Returns"),
+    ("code", """\
+q18 = ask("q18")
+online = q18[q18.channel != "Store"].groupby("category")[["units_returned", "units_delivered"]].sum()
+store = q18[q18.channel == "Store"].set_index("category")
+cmp = pd.DataFrame({"online_pct": 100 * online.units_returned / online.units_delivered, "store_pct": store.return_rate_pct}).round(2)
+print(); print(cmp.sort_values("online_pct", ascending=False).to_string())"""),
+    ("md", "### Q19 · Courier performance"),
+    ("code", """\
+q19 = ask("q19")
+reg = q19[q19.region != "All regions"].pivot(index="region", columns="courier", values="on_time_pct")
+fig, ax = plt.subplots(figsize=(8.2, 3.6))
+x = np.arange(len(reg)); w = .26
+for i, (c, col) in enumerate(zip(reg.columns, [INK, MUTED, BAD])):
+    ax.bar(x + (i - 1) * w, reg[c], w, color=col, label=c)
+    for xi, v in zip(x, reg[c]): ax.text(xi + (i - 1) * w, v + 1, f"{v:.0f}", ha="center", fontsize=8)
+ax.set_xticks(x, reg.index); ax.set_ylabel("on-time deliveries, %"); ax.set_ylim(0, 95); ax.legend(frameon=False, ncol=3, loc="upper left")
+allr = q19[q19.region == "All regions"].set_index("courier")
+ax.set_title(f"Courier C is on time {allr.on_time_pct['Courier C']:.0f}% of the time vs {allr.on_time_pct['Courier A']:.0f}% for A, in every region", loc="left")
+fig.tight_layout(); fig.savefig(IMG / "03_courier_on_time.png"); plt.show()"""),
+    ("md", "### Q20 · Return to origin: COD vs prepaid"),
+    ("code", "q20 = ask('q20')"),
+    ("md", "### Q21 · Payment failures and recovery"),
+    ("code", "q21 = ask('q21')"),
+    ("md", "### Q22 · Cancellations by payment method"),
+    ("code", "q22 = ask('q22')"),
+    ("md", """\
+## E. Order-to-cash
+### Q23 · Booked vs cash vs refunds, and receivables at month-end
+The first version of the tie-out failed: cash captured in the query was Rs 12.6 lakh short of the payments table. The gap was COD and
+marketplace cash collected in April 2026 for March orders, outside the calendar. That is exactly the receivable at 31 Mar 2026, and
+it is now a check of its own."""),
+    ("code", """\
+q23 = ask("q23")
+fig, ax = plt.subplots(figsize=(8.2, 3.6))
+m = pd.to_datetime(q23.month, format="%b %Y")
+ax.bar(m, q23.outstanding_marketplace / 1e5, width=22, color=ACCENT, label="Marketplace settlements in transit")
+ax.bar(m, q23.outstanding_cod / 1e5, width=22, bottom=q23.outstanding_marketplace / 1e5, color=MUTED, label="COD with the courier")
+ax.set_ylabel("Rs lakh at month-end"); ax.legend(frameon=False, loc="upper left")
+mkt_share = q23.outstanding_marketplace.sum() / (q23.outstanding_marketplace + q23.outstanding_cod + q23.outstanding_other).sum()
+ax.set_title(f"Marketplace settlements are {mkt_share:.0%} of month-end receivables; peaks follow Diwali", loc="left")
+fig.tight_layout(); fig.savefig(IMG / "03_month_end_receivables.png"); plt.show()"""),
+    ("md", "### Q24 · Marketplace settlement lag"),
+    ("code", "q24 = ask('q24')"),
+    ("md", "## Findings, computed"),
+    ("code", """\
+lfl_share = contrib["1 Like-for-like stores"]; online_share = contrib["4 Online (web, app, marketplace)"]
+pl = q15[(q15.brand_type == "Private label") & (q15.category == "All four categories")].iloc[0]
+did = q16.iloc[0]
+c = q19[q19.region == "All regions"].set_index("courier")
+cod = q20[(q20.pay_type == "COD") & (q20.channel == "All online")].iloc[0]
+mk = q20[(q20.pay_type == "Marketplace") & (q20.channel == "All online")].iloc[0]
+s24 = q24.set_index("delivery_quarter").loc["All"]
+gold = q11.set_index("win").avg_spend
+wc = q14.set_index("first_order_type")
+findings = [
+    f"Growth: realised sales {g_sales:+.1%} with orders {g_orders:+.1%} and AOV {g_aov:+.1%}. Like-for-like stores grew {lfl.growth_pct:+.1f}% "
+    f"and supplied {lfl_share:.0f}% of the increase; online supplied {online_share:.0f}%. The store share of sales fell {abs(store_shift):.1f} points in two years.",
+    f"Productivity: Express stores make Rs {fmt.per_sqft['Express']:,.0f} per sq ft a year vs Rs {fmt.per_sqft['Flagship']:,.0f} for Flagships. "
+    f"The best store per sq ft, {top.store_id} ({top.store_name}), is the one that closed on 31 Dec 2025.",
+    f"Margin concentration: in Home Decor one SKU ({q5.set_index('category').top_sku['Home Decor']}) makes "
+    f"{q5.set_index('category').top_sku_share_pct['Home Decor']}% of category margin; elsewhere "
+    f"{q5[q5.category != 'Home Decor'].pct_of_skus_for_80pct.min():.0f}-{q5[q5.category != 'Home Decor'].pct_of_skus_for_80pct.max():.0f}% of SKUs make 80%.",
+    f"Diwali festival window: booked sales {fw['FY26'] / fw['FY25'] - 1:+.1%} year on year, peaks {pk.index_7d.iloc[0]:.2f}x and {pk.index_7d.iloc[1]:.2f}x baseline (ties to notebook 02).",
+    f"Customers: 2+ order omnichannel customers spend Rs {two.annual_spend['Omnichannel']:,.0f} a year vs Rs {two.annual_spend['Online only']:,.0f} online-only; "
+    f"returning customers make {ret['FY26']}% of FY26 customer sales.",
+    f"Gold upgrade: spend in the 180 days after is {gold.iloc[1] / gold.iloc[0] - 1:+.0%} vs the 180 days before, and "
+    f"{gold.iloc[1] / gold.iloc[2] - 1:+.0%} once the qualifying order is removed: no evidence yet that the tier lifts spend.",
+    f"Welcome coupon: 180-day repeat {wc.repeat_180d_pct['Welcome coupon']}% vs {wc.repeat_180d_pct['Full price']}% for full-price first orders.",
+    f"GST cut: private label passed on {pl.avg_pass_through_pct}% of the cut, national brands {nb.avg_pass_through_pct}% "
+    f"({nb.pct_skus_full}% of their SKUs in full). Units in the cut categories rose {did.did_pct:+.1f}% vs control, "
+    f"{did.net_of_placebo_pct:+.1f}% net of the festive placebo.",
+    f"Price increases: {int(allp.events)} list-price rises averaging {allp.avg_increase_pct}% moved units {allp.net_change_pct + 0.0:+.1f}% vs expected.",
+    f"Couriers: Courier C is on time {c.on_time_pct['Courier C']}% (median {c.median_days['Courier C']} days) vs {c.on_time_pct['Courier A']}% for A "
+    f"and {c.on_time_pct['Courier B']}% for B.",
+    f"RTO: {cod.rto_rate_pct}% of COD orders come back ({lakh(cod.rto_value_rs)}), vs {mk.rto_rate_pct}% on the marketplace and none prepaid.",
+    f"Cash: marketplace cash arrives on a {s24.usual_settlement_day}, {s24.median_lag_days:.0f} days (median) after delivery; "
+    f"about {lakh(s24.avg_cash_in_transit_rs)} is in transit on an average day.",
+]
+for f_ in findings:
+    print("-", f_)"""),
+    ("md", """\
+## What this notebook establishes
+- All 24 questions have a single SQL answer that ties to the warehouse (17 checks), so there is one number per question.
+- Four answers changed once the trap was handled: repeat rates (NULLs and censoring), the Gold uplift (the qualifying order),
+  the GST volume effect (a festive placebo) and price increases (selection on a good month).
+- For Thursday: confidence intervals for the DiD and the price-increase estimate, a matched comparison group for the Gold upgrade,
+  query plans for the heaviest queries, and a reconciliation of every answer back to the source extracts."""),
+]
+
+NOTEBOOKS = {"01_data_quality.ipynb": NB01, "02_warehouse_eda.ipynb": NB02, "03_sql_deep_dive.ipynb": NB03}
 
 
 def build(name: str, cells: list[tuple[str, str]]) -> None:

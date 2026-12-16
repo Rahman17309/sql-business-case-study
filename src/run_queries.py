@@ -65,7 +65,7 @@ def run_all(con) -> dict[str, pd.DataFrame]:
 
 def checks(con, a: dict[str, pd.DataFrame]) -> list[dict]:
     """Every answer that can be tied to an independent total is tied to it. Tolerance: Rs 1 on rounded sums."""
-    one = lambda s: con.execute(s).fetchone()[0]
+    one = lambda s: con.execute(s).fetchall()[0][0]
     total_realised = one("SELECT sum(realised_ex_gst) FROM fact_sales")
     fy = con.execute("SELECT d.fy, sum(realised_ex_gst) FROM fact_sales s JOIN dim_date d USING (date_key) GROUP BY 1").fetchall()
     fy = dict(fy)
