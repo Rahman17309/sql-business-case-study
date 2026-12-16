@@ -1,0 +1,4 @@
+win,customers,avg_spend,median_spend,avg_orders
+180 days before upgrade,2121,15656.0,16929.0,3.54
+180 days after upgrade,2121,6502.0,3724.0,2.15
+"180 days before, without the qualifying order",2121,8402.0,8640.0,2.54

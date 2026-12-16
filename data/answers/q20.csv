@@ -1,0 +1,9 @@
+pay_type,channel,dispatched,rto_orders,rto_rate_pct,rto_value_rs,avg_rto_order_rs
+COD,All online,7824,805,10.29,2608521.0,3240.0
+COD,App,4122,399,9.68,1296009.0,3248.0
+COD,Web,3702,406,10.97,1312512.0,3233.0
+Marketplace,All online,14713,284,1.93,969109.0,3412.0
+Marketplace,Marketplace,14713,284,1.93,969109.0,3412.0
+Prepaid,All online,38143,0,0.0,,
+Prepaid,App,20836,0,0.0,,
+Prepaid,Web,17307,0,0.0,,

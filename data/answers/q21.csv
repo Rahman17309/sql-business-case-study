@@ -1,0 +1,9 @@
+channel,method,attempts,failed_attempts,failure_rate_pct,orders_with_failure,recovered_orders,recovery_pct,median_secs_to_recover
+App,Wallet,1835,175,9.54,175,175,100.0,30.0
+App,Card,7104,596,8.39,596,596,100.0,30.0
+App,NetBanking,424,35,8.25,35,35,100.0,30.0
+App,UPI,14194,1140,8.03,1140,1140,100.0,30.0
+Web,Wallet,1538,141,9.17,141,141,100.0,30.0
+Web,Card,5929,500,8.43,500,500,100.0,30.0
+Web,UPI,11784,953,8.09,953,953,100.0,30.0
+Web,NetBanking,295,19,6.44,19,19,100.0,30.0

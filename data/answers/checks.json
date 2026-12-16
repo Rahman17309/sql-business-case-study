@@ -1,0 +1,104 @@
+[
+ {
+  "check": "Q01 realised sales = fact_sales total",
+  "expected": 382940925.69,
+  "got": 382940926.0,
+  "pass": true
+ },
+ {
+  "check": "Q01 orders = non-cancelled orders",
+  "expected": 121687.0,
+  "got": 121687.0,
+  "pass": true
+ },
+ {
+  "check": "Q02 channel shares add to 100% in every quarter",
+  "expected": 0.0,
+  "got": 0.01,
+  "pass": true
+ },
+ {
+  "check": "Q02 realised sales = Q01",
+  "expected": 382940926.0,
+  "got": 382940925.0,
+  "pass": true
+ },
+ {
+  "check": "Q03 FY25 total = fact_sales FY25",
+  "expected": 152798371.55,
+  "got": 152798372.0,
+  "pass": true
+ },
+ {
+  "check": "Q03 FY26 total = fact_sales FY26",
+  "expected": 230142554.14,
+  "got": 230142554.0,
+  "pass": true
+ },
+ {
+  "check": "Q03 store groups add to the total (FY26)",
+  "expected": 230142554.0,
+  "got": 230142553.0,
+  "pass": true
+ },
+ {
+  "check": "Q04 store sales = FY26 store sales in fact_sales",
+  "expected": 124306348.68,
+  "got": 124306352.0,
+  "pass": true
+ },
+ {
+  "check": "Q05 category margins = total realised margin",
+  "expected": 138219962.3,
+  "got": 138219963.0,
+  "pass": true
+ },
+ {
+  "check": "Q09 deciles add to customer sales",
+  "expected": 272342506.73,
+  "got": 272342506.0,
+  "pass": true
+ },
+ {
+  "check": "Q09 decile shares add to 100% (each rounded to 0.1)",
+  "expected": 100.0,
+  "got": 100.1,
+  "pass": true
+ },
+ {
+  "check": "Q12 moved sales: sales by order-time city = sales by current city",
+  "expected": 272342508.0,
+  "got": 272342507.0,
+  "pass": true
+ },
+ {
+  "check": "Q18 refunds = fact_returns refunds (incl. GST)",
+  "expected": 14067932.77,
+  "got": 14067932.0,
+  "pass": true
+ },
+ {
+  "check": "Q23 cash captured = successful payments to 31 Mar 2026",
+  "expected": 451572673.72,
+  "got": 451572674.0,
+  "pass": true
+ },
+ {
+  "check": "Q23 refunds paid = refund payments to 31 Mar 2026",
+  "expected": -19145156.87,
+  "got": -19145157.0,
+  "pass": true
+ },
+ {
+  "check": "Q23 outstanding at 31 Mar 2026 = cash captured after it (COD and marketplace collected in April)",
+  "expected": 1259323.8,
+  "got": 1259324.0,
+  "pass": true
+ },
+ {
+  "check": "Q22 cancelled orders = fact_orders cancelled",
+  "expected": 2674.0,
+  "got": 2674.0,
+  "pass": true
+ }
+]

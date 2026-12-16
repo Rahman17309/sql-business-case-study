@@ -1,0 +1,5 @@
+yr,grp,units_before,units_after,change_pct,did_pct,net_of_placebo_pct
+FY26 (tax cut),Treated (GST cut),11530.0,16144.0,40.0,20.0,12.9
+FY26 (tax cut),Control (18%),12465.0,14544.0,16.7,20.0,12.9
+FY25 (placebo),Treated (GST cut),7733.0,10840.0,40.2,6.3,0.0
+FY25 (placebo),Control (18%),8062.0,10629.0,31.8,6.3,0.0

@@ -1,0 +1,24 @@
+store_id,store_name,city,region,format,sqft,months_traded,fy26_realised,annual_sales_per_sqft,rank_in_region,stores_in_region,format_avg_per_sqft,vs_format_avg_pct,company_percentile
+KOL02,Salt Lake,Kolkata,East,Express,2000,12,2803427.0,1402.0,1,2,1704.0,-17.8,73.0
+KOL01,Park Street,Kolkata,East,Flagship,7600,12,8285660.0,1090.0,2,2,1112.0,-2.0,23.0
+JAI01,C Scheme,Jaipur,North,Express,1800,9,3220969.0,2386.0,1,6,1704.0,40.0,100.0
+DEL03,Saket,Delhi,North,Express,2000,12,2901775.0,1451.0,2,6,1704.0,-14.9,86.0
+GGN01,Cyber Hub,Gurugram,North,Standard,4400,12,5971236.0,1357.0,3,6,1138.0,19.2,68.0
+LKO01,Gomti Nagar,Lucknow,North,Standard,4300,9,4294762.0,1332.0,4,6,1138.0,17.0,64.0
+DEL01,Connaught Place,Delhi,North,Flagship,8200,12,9055078.0,1104.0,5,6,1112.0,-0.7,32.0
+DEL02,Rajouri Garden,Delhi,North,Standard,4700,12,4959289.0,1055.0,6,6,1138.0,-7.3,9.0
+CHE02,Velachery,Chennai,South,Express,2000,12,3881929.0,1941.0,1,9,1704.0,13.9,95.0
+BLR03,Whitefield,Bengaluru,South,Express,2200,12,3151997.0,1433.0,2,9,1704.0,-15.9,82.0
+CHE01,T Nagar,Chennai,South,Standard,5500,12,6462282.0,1175.0,3,9,1138.0,3.2,55.0
+KOC01,Edappally,Kochi,South,Standard,4500,12,5064173.0,1125.0,4,9,1138.0,-1.1,41.0
+BLR01,Indiranagar,Bengaluru,South,Flagship,8500,12,9552564.0,1124.0,5,9,1112.0,1.0,36.0
+BLR02,Jayanagar,Bengaluru,South,Standard,4800,12,5167832.0,1077.0,6,9,1138.0,-5.4,18.0
+HYD03,Gachibowli,Hyderabad,South,Standard,5200,6,2763429.0,1063.0,7,9,1138.0,-6.6,14.0
+HYD01,Banjara Hills,Hyderabad,South,Flagship,9000,12,9238132.0,1026.0,8,9,1112.0,-7.7,5.0
+HYD02,Kukatpally,Hyderabad,South,Standard,5000,12,4876759.0,975.0,9,9,1138.0,-14.3,0.0
+PUN02,Baner,Pune,West,Express,1900,12,3637270.0,1914.0,1,6,1704.0,12.3,91.0
+MUM03,Thane,Mumbai,West,Express,2100,12,2949424.0,1404.0,2,6,1704.0,-17.6,77.0
+MUM01,Bandra West,Mumbai,West,Flagship,7800,12,9487949.0,1216.0,3,6,1112.0,9.4,59.0
+MUM02,Powai,Mumbai,West,Standard,4600,12,5236959.0,1138.0,4,6,1138.0,0.0,50.0
+PUN01,Koregaon Park,Pune,West,Standard,5000,12,5673294.0,1135.0,5,6,1138.0,-0.3,45.0
+AMD01,SG Highway,Ahmedabad,West,Standard,5200,12,5670163.0,1090.0,6,6,1138.0,-4.2,27.0

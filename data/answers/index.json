@@ -1,0 +1,459 @@
+[
+ {
+  "id": "Q01",
+  "file": "sql/q01_sales_by_month.sql",
+  "title": "Net sales, orders and average order value by month; FY26 growth over FY25",
+  "grain": "one row per calendar month (24 rows).",
+  "measures": "booked = what the e-commerce team counts; realised = booked \u2212 RTO \u2212 refunds (what finance reports). All ex-GST.",
+  "techniques": "CTE per grain (aggregate lines and orders separately, then join), LAG over the fiscal month for year-on-year, a running FY total with SUM() OVER (PARTITION BY fy ORDER BY month).",
+  "tie-out": "sum(realised_ex_gst) = fact_sales total; sum(orders) = non-cancelled orders in fact_orders.",
+  "rows": 24,
+  "columns": [
+   "month",
+   "fy",
+   "fiscal_month",
+   "orders",
+   "booked_ex_gst",
+   "realised_ex_gst",
+   "aov_booked_ex_gst",
+   "margin_pct",
+   "realised_yoy_pct",
+   "orders_yoy_pct",
+   "realised_fy_to_date"
+  ]
+ },
+ {
+  "id": "Q02",
+  "file": "sql/q02_channel_mix.sql",
+  "title": "How has the channel mix shifted quarter by quarter?",
+  "grain": "one row per fiscal quarter x channel (8 x 4).",
+  "techniques": "share of a total with SUM() OVER (PARTITION BY quarter); change vs the same quarter a year earlier with LAG partitioned by channel and quarter number.",
+  "tie-out": "shares add to 100% in every quarter; realised sales add to Q01.",
+  "rows": 32,
+  "columns": [
+   "fiscal_quarter",
+   "channel",
+   "orders",
+   "realised_ex_gst",
+   "share_pct",
+   "share_change_pp_yoy",
+   "sales_yoy_pct"
+  ]
+ },
+ {
+  "id": "Q03",
+  "file": "sql/q03_like_for_like.sql",
+  "title": "Like-for-like growth: stores open for all 24 months vs stores opened or closed, vs online.",
+  "grain": "one row per store group (LFL stores, new stores, closed store, online channels) plus a total. LFL definition (dim_store.is_lfl): a physical store open before 1 Apr 2024 and never closed. A store opened in FY25 has a partial base year, so its \"growth\" is mostly calendar effect and is shown apart.",
+  "techniques": "CASE grouping, conditional aggregation with FILTER, GROUPING SETS for the total row.",
+  "tie-out": "the total row equals the FY totals of Q01.",
+  "rows": 5,
+  "columns": [
+   "store_group",
+   "stores",
+   "fy25_realised",
+   "fy26_realised",
+   "growth_pct",
+   "growth_rs"
+  ]
+ },
+ {
+  "id": "Q04",
+  "file": "sql/q04_store_productivity.sql",
+  "title": "Store productivity: FY26 net sales per square foot by format, and each store's rank within its region.",
+  "grain": "one row per physical store that traded in FY26. Stores that traded part of the year are annualised: sales / months traded x 12 (months traded = months with a sale).",
+  "techniques": "RANK() and AVG() windows partitioned by region and by format; PERCENT_RANK for the company-wide position.",
+  "rows": 23,
+  "columns": [
+   "store_id",
+   "store_name",
+   "city",
+   "region",
+   "format",
+   "sqft",
+   "months_traded",
+   "fy26_realised",
+   "annual_sales_per_sqft",
+   "rank_in_region",
+   "stores_in_region",
+   "format_avg_per_sqft",
+   "vs_format_avg_pct",
+   "company_percentile"
+  ]
+ },
+ {
+  "id": "Q05",
+  "file": "sql/q05_sku_margin_pareto.sql",
+  "title": "Top SKUs by gross margin within each category, and how few SKUs make 80% of category margin.",
+  "grain": "one row per category (the SKU-level ranking is in the CTE `ranked`). Margin uses the current unit cost (no cost history: a stated limitation).",
+  "techniques": "ROW_NUMBER within category, running SUM() OVER (... ROWS UNBOUNDED PRECEDING) for the Pareto curve, arg_max to pick the top SKU, FILTER to find the first SKU that crosses 80%.",
+  "tie-out": "category margins add to the fact_sales total realised margin.",
+  "rows": 7,
+  "columns": [
+   "category",
+   "skus_sold",
+   "category_margin",
+   "skus_for_80pct",
+   "pct_of_skus_for_80pct",
+   "top_sku",
+   "top_sku_share_pct",
+   "top5_share_pct",
+   "private_label_share_pct"
+  ]
+ },
+ {
+  "id": "Q06",
+  "file": "sql/q06_diwali_aligned.sql",
+  "title": "Diwali 2024 vs Diwali 2025, aligned by days to Diwali rather than by calendar date.",
+  "grain": "one row per day from 60 days before to 30 days after Diwali, per FY (Diwali: 31 Oct 2024, 20 Oct 2025).",
+  "measure": "booked sales ex-GST (the demand signal; refunds land weeks later and would blur the shape).",
+  "baseline": "average daily booked sales 63 to 43 days before Diwali, a stretch with no sale campaign (same as notebook 02).",
+  "techniques": "centred 7-day moving average (AVG() OVER ROWS BETWEEN 3 PRECEDING AND 3 FOLLOWING), index to a baseline computed in its own CTE, and the festival window total with a running sum.",
+  "rows": 182,
+  "columns": [
+   "fy",
+   "days_to_diwali",
+   "date",
+   "booked",
+   "index_day",
+   "index_7d",
+   "festival_window_to_date"
+  ]
+ },
+ {
+  "id": "Q07",
+  "file": "sql/q07_new_vs_returning.sql",
+  "title": "New vs returning customers' share of sales each month.",
+  "grain": "one row per month. New = the customer's first sale in the data (fact_orders.customer_order_seq = 1). The data starts on 1 Apr 2024, so a loyal customer's first order in April 2024 also counts as \"new\" (left-censoring): the early months overstate new customers, and only the later months are a fair read. Guests and IDs missing from the CRM are excluded.",
+  "techniques": "join an order-level flag onto line-level sales, conditional aggregation, running count of known customers.",
+  "rows": 24,
+  "columns": [
+   "month",
+   "fy",
+   "new_customers",
+   "returning_customers",
+   "new_sales",
+   "returning_sales",
+   "returning_share_pct",
+   "customers_seen_to_date"
+  ]
+ },
+ {
+  "id": "Q08",
+  "file": "sql/q08_repeat_rate.sql",
+  "title": "Repeat rate within 90 / 180 / 365 days, by first-order quarter and first channel.",
+  "grain": "one row per first-order quarter x first channel. An N-day rate is shown only for cohorts whose whole quarter ends at least N days before the end of the data (31 Mar 2026); otherwise it is NULL. Without this right-censoring rule the latest cohorts would be measured on a few early customers (or look worse, if the window were simply cut short). Customers who never ordered again count as \"no\", not as missing.",
+  "techniques": "LEAD over each customer's orders to get the next order date, CASE for censoring, coalesce for one-timers.",
+  "rows": 32,
+  "columns": [
+   "first_quarter",
+   "first_channel",
+   "customers",
+   "repeat_90d_pct",
+   "repeat_180d_pct",
+   "repeat_365d_pct"
+  ]
+ },
+ {
+  "id": "Q09",
+  "file": "sql/q09_customer_concentration.sql",
+  "title": "Concentration: what share of sales comes from the top 10% of customers?",
+  "grain": "one row per spend decile (1 = top 10%) over the two years. Customers are all identified customers with a sale (including a few whose purchases were fully refunded, as in notebook 02); guests are excluded (they are 51.6% of store sales).",
+  "techniques": "NTILE(10), share of total with SUM() OVER (), cumulative share with a running window.",
+  "rows": 10,
+  "columns": [
+   "decile",
+   "customers",
+   "realised_ex_gst",
+   "share_pct",
+   "cumulative_share_pct",
+   "avg_orders",
+   "min_spend",
+   "max_spend"
+  ]
+ },
+ {
+  "id": "Q10",
+  "file": "sql/q10_omnichannel.sql",
+  "title": "Omnichannel customers (store + online) vs single-channel: frequency and annual spend.",
+  "grain": "one row per customer segment x \"all customers\" / \"customers with 2+ orders\". Annual spend = two-year realised sales / years active in the data (first order to 31 Mar 2026, at least 90 days).",
+  "caveat": "an omnichannel customer has at least two orders by definition, so the fair comparison is the 2+ orders row.",
+  "techniques": "BOOL_OR to classify customers, UNION ALL of two populations, conditional medians with quantile_cont.",
+  "rows": 6,
+  "columns": [
+   "population",
+   "segment",
+   "customers",
+   "pct_customers",
+   "pct_sales",
+   "orders_per_year",
+   "annual_spend",
+   "median_annual_spend",
+   "aov_ex_gst"
+  ]
+ },
+ {
+  "id": "Q11",
+  "file": "sql/q11_gold_upgrade.sql",
+  "title": "Do customers spend more after a Gold upgrade? (tier at order time, from the SCD2 customer dimension)",
+  "grain": "one row per comparison window. Upgrade time = valid_from of the customer's first Gold version. For each upgrade with 180 days of history and 180 days of follow-up inside the data, compare spend in the 180 days before with the 180 days after.",
+  "caveat": "Gold is earned by spending Rs 20,000, so the \"before\" window contains the burst of spend that earned the tier. Part of any drop after the upgrade is regression to the mean, not the tier. The third row removes the qualifying order.",
+  "techniques": "SCD2 version lookup with MIN() FILTER, range joins on time windows, paired before/after per customer.",
+  "rows": 3,
+  "columns": [
+   "win",
+   "customers",
+   "avg_spend",
+   "median_spend",
+   "avg_orders"
+  ]
+ },
+ {
+  "id": "Q12",
+  "file": "sql/q12_city_at_order_time.sql",
+  "title": "Sales by the city a customer lived in at order time vs their current city: how much moves?",
+  "grain": "one row per city. Order-time city comes from the SCD2 version the order joined to (fact_sales.customer_sk); current city from the customer's is_current version. Sales whose order-time city is Unknown (movers with no store orders before the move) are shown as their own row.",
+  "techniques": "two joins to the same dimension (role-playing), FULL OUTER JOIN of two aggregates, net flow per city.",
+  "tie-out": "both columns add to the same total (sales only move between cities, they are not created).",
+  "rows": 23,
+  "columns": [
+   "city",
+   "sales_order_time_city",
+   "sales_current_city",
+   "current_minus_order_time",
+   "misstatement_pct",
+   "pct_customer_sales_in_another_city"
+  ]
+ },
+ {
+  "id": "Q13",
+  "file": "sql/q13_coupon_campaigns.sql",
+  "title": "Coupon campaigns: discount cost, share of orders, and basket size with and without a coupon.",
+  "grain": "one row per coupon campaign. Comparison set: orders in the same channels and dates the campaign was live, without that coupon. Basket = gross value before discount, ex-GST. Discount cost is shown ex-GST (the GST on a discount is not HomeCo's cost).",
+  "techniques": "range join of orders to campaign windows, list_contains on the eligible-channel list, FILTER aggregates.",
+  "rows": 8,
+  "columns": [
+   "campaign",
+   "campaign_name",
+   "coupon_orders",
+   "eligible_orders",
+   "coupon_share_pct",
+   "discount_cost_ex_gst",
+   "effective_discount_pct",
+   "basket_with_coupon",
+   "basket_without_coupon",
+   "basket_diff_pct"
+  ]
+ },
+ {
+  "id": "Q14",
+  "file": "sql/q14_welcome_coupon_cohort.sql",
+  "title": "Do customers acquired with a welcome coupon come back as often as those who paid full price?",
+  "grain": "one row per first-online-order type.",
+  "population": "customers whose first sale in the data was online (web or app) and placed by 30 Sep 2025, so everyone has 180 days to return. Groups: welcome coupon (WELCOME10 / APPFIRST), a sale coupon (Diwali, Independence Day, Republic Day), or full price. Repeat = any second sale in any channel within 90 / 180 days.",
+  "techniques": "LEAD for the next order, CASE classification, comparison of rates and of second-order value.",
+  "rows": 3,
+  "columns": [
+   "first_order_type",
+   "customers",
+   "first_order_value_ex_gst",
+   "repeat_90d_pct",
+   "repeat_180d_pct",
+   "second_order_value_ex_gst"
+  ]
+ },
+ {
+  "id": "Q15",
+  "file": "sql/q15_gst_pass_through.sql",
+  "title": "GST on four categories was cut from 12% to 5% on 22 Sep 2025. How much of the cut reached shelf prices, by brand type?",
+  "grain": "one row per brand type x category (plus a row per brand type for all four categories). Full pass-through: the GST-inclusive shelf price falls by 1 - 1.05/1.12 = 6.25%. Pass-through = actual fall / 6.25%. Price before = list price in force on 21 Sep 2025; after = on 22 Sep 2025 (effective-dated dim_price, BETWEEN join). SKUs that were not on sale on both days are excluded.",
+  "techniques": "two point-in-time lookups on an SCD-style price table, GROUPING SETS, FILTER for the full / none / partial split.",
+  "rows": 10,
+  "columns": [
+   "brand_type",
+   "category",
+   "skus",
+   "avg_pass_through_pct",
+   "median_pass_through_pct",
+   "pct_skus_full",
+   "pct_skus_none",
+   "avg_shelf_price_cut_pct"
+  ]
+ },
+ {
+  "id": "Q16",
+  "file": "sql/q16_gst_cut_did.sql",
+  "title": "Did units sold rise in the categories with the GST cut, compared with categories without it? (difference-in-differences)",
+  "grain": "one row per year x category group (treated = the four categories cut to 5%, control = Kitchen Appliances, Storage & Containers, Cleaning at 18%), plus the DiD estimate.",
+  "windows": "8 weeks before (28 Jul - 21 Sep 2025) vs 8 weeks after (22 Sep - 16 Nov 2025). The after window contains Diwali, which may lift the two groups differently, so the same calendar windows a year earlier (no tax change) are a placebo: DiD          = (ln T_after - ln T_before) - (ln C_after - ln C_before)          in FY26 placebo DiD  = the same in FY25 windows (Diwali 2024 fell inside its after window too) net estimate = DiD - placebo DiD Statistical significance comes on Thursday; this query gives the point estimate.",
+  "techniques": "CASE windows, pivot by FILTER, LN, a self-join of the two years.",
+  "rows": 4,
+  "columns": [
+   "yr",
+   "grp",
+   "units_before",
+   "units_after",
+   "change_pct",
+   "did_pct",
+   "net_of_placebo_pct"
+  ]
+ },
+ {
+  "id": "Q17",
+  "file": "sql/q17_price_increase_units.sql",
+  "title": "Units sold in the 30 days before and after a list-price increase.",
+  "grain": "one row per size band of increase (under 7%, 7-9%, 10% and over), plus all increases.",
+  "events": "list-price increases (reason 'list price change', higher price) with 30 clean days on each side: no other price change for the SKU within 30 days, and both windows inside the data. Each SKU's change is compared with the change in units of the other SKUs in its category over the same 60 days (a control for season, Diwali and the GST cut). Expected units after = SKU units before x (category units after / category units before). Net change = actual / expected - 1, pooled over events (no per-event ratios: filtering or averaging ratios of small counts selects on the \"before\" window and manufactures a drop through regression to the mean). Elasticity = net change / average price change.",
+  "techniques": "LAG/LEAD on the price history, a range join of events to daily sales, a ratio-of-sums control, GROUPING SETS.",
+  "rows": 4,
+  "columns": [
+   "price_increase",
+   "events",
+   "avg_increase_pct",
+   "units_before",
+   "units_after",
+   "raw_change_pct",
+   "category_change_pct",
+   "expected_after",
+   "net_change_pct",
+   "implied_elasticity"
+  ]
+ },
+ {
+  "id": "Q18",
+  "file": "sql/q18_returns.sql",
+  "title": "Return rate by category and channel, rupees refunded and the main reasons.",
+  "grain": "one row per category x channel. Return rate = returned units / units that reached the customer (sales lines not cancelled and not RTO). Refunds are shown including GST (what left the bank) and ex-GST (what came off revenue).",
+  "techniques": "two aggregates at the same grain joined together, arg_max for the top reason, a window for the reason's share.",
+  "tie-out": "refunds add to fact_returns.",
+  "rows": 28,
+  "columns": [
+   "category",
+   "channel",
+   "units_delivered",
+   "units_returned",
+   "return_rate_pct",
+   "refunds_rs",
+   "refunds_ex_gst",
+   "top_reason",
+   "top_reason_share_pct",
+   "rank_in_channel"
+  ]
+ },
+ {
+  "id": "Q19",
+  "file": "sql/q19_delivery_performance.sql",
+  "title": "On-time delivery and delivery days (median, 90th percentile) by courier and region.",
+  "grain": "one row per courier x customer region (region of the customer's city at order time; \"Other cities\" = cities without a HomeCo store), plus one row per courier. Delivered shipments only; shipments with no valid delivery time are excluded and counted.",
+  "techniques": "SCD2 join for the region at order time, quantile_cont, GROUPING SETS, RANK within region.",
+  "rows": 18,
+  "columns": [
+   "courier",
+   "region",
+   "shipments",
+   "no_valid_delivery_time",
+   "on_time_pct",
+   "median_days",
+   "p90_days",
+   "on_time_rank_in_region"
+  ]
+ },
+ {
+  "id": "Q20",
+  "file": "sql/q20_rto_cod.sql",
+  "title": "Return-to-origin (RTO) rate for cash-on-delivery vs prepaid orders, and the value tied up.",
+  "grain": "one row per payment type x online channel, plus a total per payment type. RTO rate = RTO orders / dispatched orders (online orders not cancelled). Value tied up = GST-inclusive value of RTO orders: stock that went out and came back, with no revenue (and for COD, no cash).",
+  "techniques": "CASE grouping, GROUPING SETS, a ratio of rates computed with a window over the result.",
+  "rows": 8,
+  "columns": [
+   "pay_type",
+   "channel",
+   "dispatched",
+   "rto_orders",
+   "rto_rate_pct",
+   "rto_value_rs",
+   "avg_rto_order_rs"
+  ]
+ },
+ {
+  "id": "Q21",
+  "file": "sql/q21_payment_failures.sql",
+  "title": "Payment failure rate by method and channel; how many orders succeed after a failed attempt?",
+  "grain": "one row per method x channel for web and app prepaid methods (store tenders, COD and marketplace settlements have no failed attempts in the gateway feed). Failure rate = FAILED attempts / (FAILED + SUCCESS) payment events. Recovery = orders with a failure that later have a SUCCESS capture (event_seq after the failure); the rest were cancelled or never paid.",
+  "techniques": "per-order flags with BOOL_OR and MIN(...) FILTER on event order, then aggregation by method and channel.",
+  "rows": 8,
+  "columns": [
+   "channel",
+   "method",
+   "attempts",
+   "failed_attempts",
+   "failure_rate_pct",
+   "orders_with_failure",
+   "recovered_orders",
+   "recovery_pct",
+   "median_secs_to_recover"
+  ]
+ },
+ {
+  "id": "Q22",
+  "file": "sql/q22_cancellations.sql",
+  "title": "Cancellation rate by payment method.",
+  "grain": "one row per payment method, with channel kept for store voids vs online cancellations. Cancelled = CANCELLED (online, before dispatch) or VOIDED (store, same day). Lost value is GST-inclusive.",
+  "techniques": "conditional aggregation, ratio to the overall rate with a window over the grouped result.",
+  "tie-out": "cancelled orders add to fact_orders.",
+  "rows": 10,
+  "columns": [
+   "payment_method",
+   "channel_type",
+   "orders",
+   "cancelled",
+   "cancel_rate_pct",
+   "vs_channel_avg",
+   "cancelled_value_rs"
+  ]
+ },
+ {
+  "id": "Q23",
+  "file": "sql/q23_order_to_cash.sql",
+  "title": "Sales booked vs cash captured vs refunds by month, and what is still outstanding at each month-end.",
+  "grain": "one row per month. All in rupees including GST and shipping, because cash includes them. Booked = order_total of orders that became sales. Cash = SUCCESS payments by capture date; refunds = REFUNDED by refund date. Outstanding at month-end = orders delivered or completed by then (not cancelled, not RTO) whose cash had not yet been",
+  "captured": "COD collected later and marketplace settlements in transit. Gift-card tenders are captured at the till.",
+  "techniques": "a month-end date spine, a range join of orders to every later month-end (an \"as-of\" balance), running sums. Cash captured can exceed booked in a month (cancelled prepaid orders are captured, then refunded); the running ratio smooths it.",
+  "tie-out": "cash and refunds add to fact_payments.",
+  "rows": 24,
+  "columns": [
+   "month",
+   "booked",
+   "cash_captured",
+   "refunds_paid",
+   "net_cash",
+   "outstanding_cod",
+   "outstanding_marketplace",
+   "outstanding_other",
+   "open_orders",
+   "outstanding_pct_of_month_sales",
+   "cumulative_cash_pct_of_booked"
+  ]
+ },
+ {
+  "id": "Q24",
+  "file": "sql/q24_marketplace_settlement.sql",
+  "title": "Marketplace settlement lag: days from delivery to cash.",
+  "grain": "one row per fiscal quarter of delivery, plus a total row. Lag = settlement date (marketplace SUCCESS payment) - delivery date. Also order-to-cash (order date to settlement), and the average cash in transit: settled value x average lag / days in the quarter (Little's law).",
+  "techniques": "join of the shipment and payment facts at order grain, quantile_cont, histogram by weekday, GROUPING SETS.",
+  "rows": 9,
+  "columns": [
+   "delivery_quarter",
+   "orders",
+   "settled_rs",
+   "avg_lag_days",
+   "median_lag_days",
+   "p90_lag_days",
+   "max_lag_days",
+   "avg_order_to_cash_days",
+   "usual_settlement_day",
+   "pct_on_usual_day",
+   "avg_cash_in_transit_rs"
+  ]
+ }
+]

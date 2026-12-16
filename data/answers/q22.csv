@@ -1,0 +1,11 @@
+payment_method,channel_type,orders,cancelled,cancel_rate_pct,vs_channel_avg,cancelled_value_rs
+COD,Online,8339,515,6.18,1.62,1728614.0
+Card,Online,11937,447,3.74,0.98,1562985.0
+UPI,Online,23885,844,3.53,0.93,3089147.0
+Marketplace,Online,15206,493,3.24,0.85,1616582.0
+NetBanking,Online,665,21,3.16,0.83,75944.0
+Wallet,Online,3057,89,2.91,0.76,347849.0
+Cash,Store,8111,39,0.48,1.11,131696.0
+UPI,Store,30689,134,0.44,1.01,514795.0
+Card,Store,19991,85,0.43,0.98,346593.0
+GiftCard+Card,Store,2481,7,0.28,0.65,28071.0

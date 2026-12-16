@@ -1,0 +1,7 @@
+population,segment,customers,pct_customers,pct_sales,orders_per_year,annual_spend,median_annual_spend,aov_ex_gst
+All customers,Omnichannel,6850,19.2,40.7,4.78,14998.0,11317.0,3260.0
+All customers,Online only,20487,57.5,41.9,2.75,7708.0,4442.0,2973.0
+All customers,Store only,8314,23.3,17.4,2.34,8187.0,4816.0,3584.0
+Customers with 2+ orders,Omnichannel,6850,38.4,50.5,4.78,14998.0,11317.0,3260.0
+Customers with 2+ orders,Online only,8376,47.0,36.9,3.89,10981.0,7661.0,2986.0
+Customers with 2+ orders,Store only,2591,14.5,12.6,3.44,12182.0,8540.0,3615.0

@@ -1,0 +1,19 @@
+courier,region,shipments,no_valid_delivery_time,on_time_pct,median_days,p90_days,on_time_rank_in_region
+Courier A,All regions,26771,232,70.6,4.0,6.8,
+Courier A,East,1444,12,66.6,3.6,6.0,1
+Courier A,North,5229,35,71.0,4.0,6.8,1
+Courier A,Other cities,7236,63,76.3,4.8,7.6,2
+Courier A,South,7839,72,67.8,3.7,6.4,2
+Courier A,West,5023,50,67.4,3.6,6.0,2
+Courier B,All regions,20495,200,70.8,4.0,6.8,
+Courier B,East,1138,10,65.7,3.6,6.1,2
+Courier B,North,4005,40,70.1,4.0,6.8,2
+Courier B,Other cities,5669,49,77.3,4.7,7.5,1
+Courier B,South,5968,56,68.2,3.8,6.3,1
+Courier B,West,3715,45,67.5,3.6,6.0,1
+Courier C,All regions,11790,103,44.5,5.2,7.9,
+Courier C,East,654,5,38.4,4.7,7.2,3
+Courier C,North,2303,20,44.8,5.2,7.9,3
+Courier C,Other cities,3155,34,54.8,6.0,8.6,3
+Courier C,South,3502,22,40.7,5.0,7.5,3
+Courier C,West,2176,22,37.5,4.8,7.2,3

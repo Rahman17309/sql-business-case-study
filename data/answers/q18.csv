@@ -1,0 +1,29 @@
+category,channel,units_delivered,units_returned,return_rate_pct,refunds_rs,refunds_ex_gst,top_reason,top_reason_share_pct,rank_in_channel
+Bedding & Bath,App,5739.0,403.0,7.02,825442.0,758084.0,Quality issue,37.5,1
+Bedding & Bath,Marketplace,3407.0,246.0,7.22,460105.0,421401.0,Quality issue,37.8,2
+Bedding & Bath,Store,17002.0,426.0,2.51,906100.0,828681.0,Quality issue,35.9,1
+Bedding & Bath,Web,4771.0,375.0,7.86,785516.0,717533.0,Changed mind,36.0,1
+Cleaning,App,8152.0,147.0,1.8,65583.0,55579.0,Changed mind,37.4,7
+Cleaning,Marketplace,4814.0,77.0,1.6,36473.0,30909.0,Quality issue,39.0,7
+Cleaning,Store,24139.0,137.0,0.57,61545.0,52157.0,Changed mind,34.3,7
+Cleaning,Web,6712.0,113.0,1.68,50024.0,42393.0,Quality issue,40.7,7
+Cookware,App,8171.0,266.0,3.26,453895.0,415884.0,Changed mind,34.2,5
+Cookware,Marketplace,4745.0,170.0,3.58,309000.0,280867.0,Changed mind,39.4,5
+Cookware,Store,24139.0,298.0,1.23,521010.0,474600.0,Changed mind,36.2,4
+Cookware,Web,6731.0,220.0,3.27,391338.0,357464.0,Quality issue,33.6,5
+Home Decor,App,4676.0,276.0,5.9,641993.0,588245.0,Not as pictured,35.9,2
+Home Decor,Marketplace,2721.0,202.0,7.42,522327.0,476530.0,Damaged in transit,35.6,1
+Home Decor,Store,13465.0,331.0,2.46,813787.0,740162.0,Changed mind,34.1,2
+Home Decor,Web,3939.0,197.0,5.0,462694.0,422426.0,Not as pictured,36.5,2
+Kitchen Appliances,App,5272.0,294.0,5.58,1592628.0,1349685.0,Changed mind,36.1,3
+Kitchen Appliances,Marketplace,3081.0,163.0,5.29,940337.0,796896.0,Changed mind,38.0,3
+Kitchen Appliances,Store,15241.0,292.0,1.92,1600283.0,1356172.0,Defective,35.6,3
+Kitchen Appliances,Web,4282.0,212.0,4.95,1213724.0,1028580.0,Damaged in transit,35.4,3
+Storage & Containers,App,12092.0,239.0,1.98,110756.0,93861.0,Changed mind,36.8,6
+Storage & Containers,Marketplace,7494.0,189.0,2.52,101061.0,85645.0,Changed mind,37.0,6
+Storage & Containers,Store,36033.0,289.0,0.8,146073.0,123790.0,Damaged in transit,38.4,6
+Storage & Containers,Web,10392.0,209.0,2.01,94925.0,80445.0,Damaged in transit,37.8,6
+Tableware,App,6687.0,241.0,3.6,279295.0,255252.0,Changed mind,37.8,4
+Tableware,Marketplace,4045.0,163.0,4.03,203901.0,187869.0,Damaged in transit,38.0,4
+Tableware,Store,19848.0,232.0,1.17,265854.0,243317.0,Quality issue,39.2,5
+Tableware,Web,5826.0,198.0,3.4,212263.0,194698.0,Damaged in transit,37.9,4
