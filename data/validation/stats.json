@@ -1,0 +1,366 @@
+{
+ "checks": [
+  {
+   "check": "S1 at Rs 20,000: customers = Q11 (the threshold rule finds the same Gold upgrades)",
+   "expected": 2121.0,
+   "got": 2121.0,
+   "pass": true
+  },
+  {
+   "check": "S1 at Rs 20,000: average spend before = Q11",
+   "expected": 15656.0,
+   "got": 15656.0,
+   "pass": true
+  },
+  {
+   "check": "S1 at Rs 20,000: average spend after = Q11",
+   "expected": 6502.0,
+   "got": 6502.0,
+   "pass": true
+  },
+  {
+   "check": "S1 at Rs 20,000: average before without the qualifying order = Q11",
+   "expected": 8396.0,
+   "got": 8396.0,
+   "pass": true
+  },
+  {
+   "check": "S2 FY26 (tax cut) Treated (GST cut): units before = Q16",
+   "expected": 11530.0,
+   "got": 11530.0,
+   "pass": true
+  },
+  {
+   "check": "S2 FY26 (tax cut) Treated (GST cut): units after = Q16",
+   "expected": 16144.0,
+   "got": 16144.0,
+   "pass": true
+  },
+  {
+   "check": "S2 FY26 (tax cut) Control (18%): units before = Q16",
+   "expected": 12465.0,
+   "got": 12465.0,
+   "pass": true
+  },
+  {
+   "check": "S2 FY26 (tax cut) Control (18%): units after = Q16",
+   "expected": 14544.0,
+   "got": 14544.0,
+   "pass": true
+  },
+  {
+   "check": "S2 FY25 (placebo) Treated (GST cut): units before = Q16",
+   "expected": 7733.0,
+   "got": 7733.0,
+   "pass": true
+  },
+  {
+   "check": "S2 FY25 (placebo) Treated (GST cut): units after = Q16",
+   "expected": 10840.0,
+   "got": 10840.0,
+   "pass": true
+  },
+  {
+   "check": "S2 FY25 (placebo) Control (18%): units before = Q16",
+   "expected": 8062.0,
+   "got": 8062.0,
+   "pass": true
+  },
+  {
+   "check": "S2 FY25 (placebo) Control (18%): units after = Q16",
+   "expected": 10629.0,
+   "got": 10629.0,
+   "pass": true
+  },
+  {
+   "check": "S3 events = Q17",
+   "expected": 343.0,
+   "got": 343.0,
+   "pass": true
+  },
+  {
+   "check": "S3 units before = Q17",
+   "expected": 9012.0,
+   "got": 9012.0,
+   "pass": true
+  },
+  {
+   "check": "S3 units after = Q17",
+   "expected": 8370.0,
+   "got": 8370.0,
+   "pass": true
+  },
+  {
+   "check": "S3 expected units after = Q17 (rounded)",
+   "expected": 8373.0,
+   "got": 8373.0,
+   "pass": true
+  }
+ ],
+ "gst_cut": {
+  "did_pct": 20.00249027504659,
+  "placebo_did_pct": 6.3240861805860416,
+  "net_pct": 12.864821684174622,
+  "net_ci95_bootstrap_pct": [
+   4.1554501457218285,
+   22.482517138686763
+  ],
+  "share_of_draws_above_zero": 0.9986,
+  "placebo_ci95_bootstrap_pct": [
+   -0.6095362525448067,
+   13.033596727977969
+  ],
+  "weekly_regression": {
+   "net_pct": 13.48593352812426,
+   "se_log": 0.04598527015336187,
+   "dof": 28,
+   "ci95_pct": [
+    3.2839859857320297,
+    24.695585533743735
+   ],
+   "p_value_two_sided": 0.010296193682771248
+  },
+  "true_pct": 12.0
+ },
+ "price_increases": {
+  "net_change_pct": -0.035093761005711155,
+  "net_ci95_pct": [
+   -3.713925754290357,
+   6.110371102008089
+  ],
+  "elasticity": -0.004004757522325209,
+  "elasticity_ci95": [
+   -0.4238786974703111,
+   0.6956328197221539
+  ],
+  "bootstrap_se_pct": 2.5180630666080175,
+  "minimum_detectable_change_pct": 7.05057658650245,
+  "minimum_detectable_elasticity": 0.8045831741126459,
+  "true_pct": 0.0
+ },
+ "gold_upgrade": {
+  "all_spend": {
+   "effect_pct": -0.5543306946527493,
+   "ci95_pct": [
+    -3.554543853261549,
+    2.481186431581528
+   ],
+   "placebo_calibrated_pct": 0.448933215723768,
+   "placebo_calibrated_ci95_pct": [
+    -3.070691917998425,
+    4.010186652274439
+   ],
+   "mean_placebo_gap_pct": -0.9987800549577819,
+   "naive_before_after_pct": -58.47359124144814,
+   "placebo_centres": [
+    {
+     "threshold": 14000,
+     "is_gold": false,
+     "effect_pct": -3.81296498243211,
+     "ci95_pct": [
+      -6.130907242683503,
+      -1.426096365422569
+     ]
+    },
+    {
+     "threshold": 16000,
+     "is_gold": false,
+     "effect_pct": -2.0039642536353486,
+     "ci95_pct": [
+      -4.507228221291493,
+      0.6129374811610688
+     ]
+    },
+    {
+     "threshold": 18000,
+     "is_gold": false,
+     "effect_pct": 0.8083669868832244,
+     "ci95_pct": [
+      -2.006544836392754,
+      3.60201733049732
+     ]
+    },
+    {
+     "threshold": 20000,
+     "is_gold": true,
+     "effect_pct": -0.5543306946527493,
+     "ci95_pct": [
+      -3.554543853261549,
+      2.481186431581528
+     ]
+    },
+    {
+     "threshold": 22000,
+     "is_gold": false,
+     "effect_pct": -1.2664099349056657,
+     "ci95_pct": [
+      -4.26873312101137,
+      1.8813871963939466
+     ]
+    },
+    {
+     "threshold": 24000,
+     "is_gold": false,
+     "effect_pct": -2.008214819869092,
+     "ci95_pct": [
+      -5.20198710084011,
+      1.3533708231257657
+     ]
+    },
+    {
+     "threshold": 26000,
+     "is_gold": false,
+     "effect_pct": 2.415821834529419,
+     "ci95_pct": [
+      -1.1176228959490553,
+      6.202754657948506
+     ]
+    }
+   ]
+  },
+  "ex_qualifying_order": {
+   "effect_pct": -3.6447517935881857,
+   "ci95_pct": [
+    -6.925043626260918,
+    -0.2314131498822758
+   ],
+   "placebo_calibrated_pct": 0.004070293464208952,
+   "placebo_calibrated_ci95_pct": [
+    -3.933733195468503,
+    4.207225963112005
+   ],
+   "mean_placebo_gap_pct": -3.648673575330319,
+   "naive_before_after_pct": -22.568059236768555,
+   "placebo_centres": [
+    {
+     "threshold": 14000,
+     "is_gold": false,
+     "effect_pct": -9.703223965080133,
+     "ci95_pct": [
+      -12.392614819955805,
+      -6.99186882623406
+     ]
+    },
+    {
+     "threshold": 16000,
+     "is_gold": false,
+     "effect_pct": -4.24591254645319,
+     "ci95_pct": [
+      -7.2607683341712415,
+      -1.12846623421603
+     ]
+    },
+    {
+     "threshold": 18000,
+     "is_gold": false,
+     "effect_pct": -2.1774533263688167,
+     "ci95_pct": [
+      -5.355091641739495,
+      1.071361587762376
+     ]
+    },
+    {
+     "threshold": 20000,
+     "is_gold": true,
+     "effect_pct": -3.6447517935881857,
+     "ci95_pct": [
+      -6.925043626260918,
+      -0.2314131498822758
+     ]
+    },
+    {
+     "threshold": 22000,
+     "is_gold": false,
+     "effect_pct": -3.6551781818609297,
+     "ci95_pct": [
+      -6.942896167429691,
+      -0.18860807171703353
+     ]
+    },
+    {
+     "threshold": 24000,
+     "is_gold": false,
+     "effect_pct": -2.103790714160614,
+     "ci95_pct": [
+      -5.706568766015641,
+      1.6161247310368276
+     ]
+    },
+    {
+     "threshold": 26000,
+     "is_gold": false,
+     "effect_pct": 0.2959513280897941,
+     "ci95_pct": [
+      -3.5220768294233817,
+      4.235834971307462
+     ]
+    }
+   ]
+  },
+  "customers": 7943,
+  "true_pct": 0.0
+ },
+ "summary": [
+  {
+   "estimate": "Q16 GST cut, net of placebo (bootstrap)",
+   "point_pct": 12.9,
+   "ci95_low_pct": 4.2,
+   "ci95_high_pct": 22.5,
+   "true_pct": 12.0,
+   "covers_truth": true
+  },
+  {
+   "estimate": "Q16 GST cut, net of placebo (weekly regression)",
+   "point_pct": 13.5,
+   "ci95_low_pct": 3.3,
+   "ci95_high_pct": 24.7,
+   "true_pct": 12.0,
+   "covers_truth": true
+  },
+  {
+   "estimate": "Q17 units vs expected after a price increase",
+   "point_pct": -0.0,
+   "ci95_low_pct": -3.7,
+   "ci95_high_pct": 6.1,
+   "true_pct": 0.0,
+   "covers_truth": true
+  },
+  {
+   "estimate": "Q11 Gold effect on 180-day spend (all spend)",
+   "point_pct": -0.6,
+   "ci95_low_pct": -3.6,
+   "ci95_high_pct": 2.5,
+   "true_pct": 0.0,
+   "covers_truth": true
+  },
+  {
+   "estimate": "Q11 Gold effect on 180-day spend (ex qualifying order)",
+   "point_pct": -3.6,
+   "ci95_low_pct": -6.9,
+   "ci95_high_pct": -0.2,
+   "true_pct": 0.0,
+   "covers_truth": false
+  },
+  {
+   "estimate": "Q11 Gold effect (all spend), placebo-calibrated",
+   "point_pct": 0.4,
+   "ci95_low_pct": -3.1,
+   "ci95_high_pct": 4.0,
+   "true_pct": 0.0,
+   "covers_truth": true
+  },
+  {
+   "estimate": "Q11 Gold effect (ex qualifying order), placebo-calibrated",
+   "point_pct": 0.0,
+   "ci95_low_pct": -3.9,
+   "ci95_high_pct": 4.2,
+   "true_pct": 0.0,
+   "covers_truth": true
+  }
+ ],
+ "settings": {
+  "bootstrap_draws": 10000,
+  "seed": 2026,
+  "neighbours_rs": 6000
+ }
+}

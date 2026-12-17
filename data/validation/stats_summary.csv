@@ -1,0 +1,8 @@
+estimate,point_pct,ci95_low_pct,ci95_high_pct,true_pct,covers_truth
+"Q16 GST cut, net of placebo (bootstrap)",12.9,4.2,22.5,12.0,True
+"Q16 GST cut, net of placebo (weekly regression)",13.5,3.3,24.7,12.0,True
+Q17 units vs expected after a price increase,-0.0,-3.7,6.1,0.0,True
+Q11 Gold effect on 180-day spend (all spend),-0.6,-3.6,2.5,0.0,True
+Q11 Gold effect on 180-day spend (ex qualifying order),-3.6,-6.9,-0.2,0.0,False
+"Q11 Gold effect (all spend), placebo-calibrated",0.4,-3.1,4.0,0.0,True
+"Q11 Gold effect (ex qualifying order), placebo-calibrated",0.0,-3.9,4.2,0.0,True
