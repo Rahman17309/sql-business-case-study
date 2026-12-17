@@ -1,0 +1,5 @@
+variant,periods,ms_median,max_intermediate_rows,max_rows_operator,rows_through_plan,joins
+"month-end, range join (Q23)",24,53.2,1310614,PIECEWISE_MERGE_JOIN,1958481,HASH_JOIN x2; PIECEWISE_MERGE_JOIN x1
+"month-end, running sum",24,47.8,240827,PROJECTION,1457971,HASH_JOIN x2
+"daily, range join",730,254.1,38007814,PIECEWISE_MERGE_JOIN,39597883,HASH_JOIN x2; PIECEWISE_MERGE_JOIN x1
+"daily, running sum",730,44.8,240827,PROJECTION,1463619,HASH_JOIN x2
