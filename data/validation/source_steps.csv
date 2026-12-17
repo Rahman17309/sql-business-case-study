@@ -1,0 +1,8 @@
+table,step,rows
+orders,raw rows,162351
+orders,after exact duplicates,160426
+orders,after latest version,124425
+orders,test orders removed,64
+payments,raw rows,136310
+payments,duplicate callbacks removed,996
+payments,test-order payments removed,0

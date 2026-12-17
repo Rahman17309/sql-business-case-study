@@ -1,0 +1,13 @@
+metric,source_pandas,warehouse,answer,answer_file,difference,pass
+Orders (all statuses),124361.0,124361.0,,,0.0,True
+"Orders not cancelled, FY25",49213.0,49213.0,49213.0,q01.csv,0.0,True
+"Orders not cancelled, FY26",72474.0,72474.0,72474.0,q01.csv,0.0,True
+Cancelled orders (CANCELLED + VOIDED),2674.0,2674.0,2674.0,q22.csv,0.0,True
+RTO orders,1089.0,1089.0,,,0.0,True
+"Order value incl. GST and shipping (not cancelled), FY25",182746935.83,182746935.83,,,0.0,True
+"Order value incl. GST and shipping (not cancelled), FY26",268586771.51,268586771.51,,,-0.0,True
+"Booked order value, Apr 2024 - Mar 2026",451333707.34,451333707.34,451333705.0,q23.csv,-0.0,True
+Payment rows,135314.0,135314.0,,,0.0,True
+Cash captured to 31 Mar 2026,451572673.72,451572673.72,451572674.0,q23.csv,-0.0,True
+Refunds paid to 31 Mar 2026,-19145156.87,-19145156.87,-19145157.0,q23.csv,-0.0,True
+Cash collected after 31 Mar 2026 (= receivable at 31 Mar),1259323.8,1259323.8,1259324.0,q23.csv,0.0,True
