@@ -946,7 +946,251 @@ for f_ in findings:
   query plans for the heaviest queries, and a reconciliation of every answer back to the source extracts."""),
 ]
 
-NOTEBOOKS = {"01_data_quality.ipynb": NB01, "02_warehouse_eda.ipynb": NB02, "03_sql_deep_dive.ipynb": NB03}
+SETUP04 = SETUP03 + """\
+import validate_stats as vs, reconcile_source as rs, profile_queries as pq
+VAL = ROOT / "data/validation"
+"""
+
+NB04 = [
+    ("md", """\
+# 04 · Validation: can the 24 answers be trusted, and how sure are the three causal ones?
+
+Wednesday produced 24 answers that tie to the warehouse. This notebook tests them from four other directions:
+
+1. **Back to source.** An independent implementation in pandas reads the raw CSV extracts and must reproduce 12 headline numbers.
+2. **The test chain.** Every check that runs between the raw files and a published answer, in one table.
+3. **Statistics for the causal questions.** Q16 (GST cut → units), Q17 (price increase → units) and Q11 (Gold → spend) each got a
+   point estimate on Wednesday. Here each gets a 95% interval, and Q11 gets a comparison group. The data are generated, so the true
+   effects are known (+12% for the GST cut, zero for the other two): the last table checks whether each method finds them.
+4. **Query plans.** Which joins DuckDB chose for every query, and one rewrite that removes a range join.
+
+Code lives in `src/validate_stats.py`, `src/reconcile_source.py`, `src/profile_queries.py`; the inputs to the statistics are SQL
+files in `sql/stats/`. This notebook calls the same functions."""),
+    ("code", SETUP04),
+    ("md", """\
+## 1. Back to source: a second implementation, in pandas
+
+`reconcile_source.py` does not import the cleaning code and uses no SQL. It re-applies the documented rules (latest CDC version per
+order, test orders out, five timestamp formats to IST, one capture per gateway reference) to the raw CSVs and compares the result with
+the warehouse and with the published answer files. **On its first run it disagreed by 3 orders.** The cause was the second
+implementation, not the pipeline: one QA account's email is stored as `"  Qa4@Homeco-Test.In "`, and the pandas test was case-sensitive.
+That is the point of an independent path: a disagreement forces you to find out which side is wrong."""),
+    ("code", """\
+rs.main()
+steps = pd.read_csv(VAL / "source_steps.csv")
+recon = pd.read_csv(VAL / "source_reconciliation.csv")
+print(recon[["metric", "source_pandas", "warehouse", "answer", "answer_file", "difference", "pass"]]
+      .to_string(index=False, float_format=lambda x: f"{x:,.2f}", na_rep=""))"""),
+    ("md", """\
+## 2. The test chain from raw file to answer
+
+Each layer stops the build if one of its checks fails, so a published number has passed every row of this table."""),
+    ("code", """\
+clean_v = json.loads((ROOT / "data/clean/validation.json").read_text())
+wh_t = json.loads((ROOT / "data/warehouse/tests.json").read_text())
+ans_c = json.loads((ROOT / "data/answers/checks.json").read_text())
+def n_pass(x):
+    items = x if isinstance(x, list) else x.get("checks", x.get("tests", []))
+    return sum(bool(i.get("pass", i.get("passed"))) for i in items), len(items)
+stats_json = json.loads((VAL / "stats.json").read_text())
+layers = [("Cleaning: validation checks (src/clean.py)", *n_pass(clean_v)),
+          ("Warehouse: tests (src/build_warehouse.py)", *n_pass(wh_t)),
+          ("Answers: tie-outs to the warehouse (src/run_queries.py)", *n_pass(ans_c)),
+          ("Statistics inputs: tie-outs to Q11, Q16, Q17 (src/validate_stats.py)", *n_pass(stats_json["checks"])),
+          ("Answers back to raw CSVs, independent code (src/reconcile_source.py)", int(recon["pass"].sum()), len(recon))]
+chain = pd.DataFrame(layers, columns=["layer", "passed", "checks"])
+print(chain.to_string(index=False))
+print(f"\\n{chain.passed.sum()} of {chain.checks.sum()} checks pass")"""),
+    ("md", """\
+## 3. Statistics for the three causal questions
+
+All three use bootstraps (10,000 draws, seed 2026), resampling the unit that actually varies together: weeks for the DiD, SKUs for
+price increases, customers for the Gold comparison. First, the inputs are tied back to Wednesday's answers."""),
+    ("code", """\
+r = vs.run(con)
+for c in r["checks"]:
+    print(("PASS " if c["pass"] else "FAIL ") + c["check"])"""),
+    ("md", """\
+### 3a. Q16 · The GST cut: is +12.9% distinguishable from zero?
+
+Wednesday's estimate is one number from eight weekly windows. Weekly demand is noisy, especially around Diwali, so the interval comes
+from resampling weeks: the 8 weeks before and the 8 after are each drawn with replacement, treated and control together (a busy week is
+busy for both), and the year with the tax cut and the placebo year are resampled independently. A regression on the weekly log ratio
+ln(treated ÷ control) gives a second, textbook interval."""),
+    ("code", """\
+g = r["gst_cut"]
+wk = g["_weekly"]
+print(f"DiD in the tax-cut year {g['did_pct']:+.1f}%, in the placebo year {g['placebo_did_pct']:+.1f}%, net {g['net_pct']:+.1f}%")
+lo, hi = g["net_ci95_bootstrap_pct"]
+print(f"week-block bootstrap 95% CI: [{lo:+.1f}%, {hi:+.1f}%]; share of draws above zero: {g['share_of_draws_above_zero']:.1%}")
+wr = g["weekly_regression"]
+print(f"weekly regression: {wr['net_pct']:+.1f}%, 95% CI [{wr['ci95_pct'][0]:+.1f}%, {wr['ci95_pct'][1]:+.1f}%], "
+      f"t-test p = {wr['p_value_two_sided']:.3f} ({wr['dof']} df)")
+print(f"true effect in the generator: {g['true_pct']:+.1f}%")
+
+fig, (a1, a2) = plt.subplots(1, 2, figsize=(11.5, 3.8), gridspec_kw={"width_ratios": [1.35, 1]})
+for yr, col, lab in (("FY26 (tax cut)", ACCENT, "2025 (GST cut on 22 Sep)"), ("FY25 (placebo)", MUTED, "2024 (no tax change)")):
+    w = wk[yr]
+    a1.plot(w.index, np.log(w["T"] / w["C"]), "o-", color=col, lw=1.6, ms=4, label=lab)
+    for idx in (range(8), range(8, 16)):
+        m = np.log(w["T"] / w["C"]).iloc[list(idx)].mean()
+        a1.hlines(m, idx[0], idx[-1], color=col, lw=3, alpha=.35)
+a1.axvline(7.5, color=INK, lw=.8, ls=":")
+a1.text(7.6, a1.get_ylim()[1], " 22 Sep", va="top", fontsize=9)
+a1.set_xlabel("week of the 16-week window (8 before, 8 after 22 Sep)")
+a1.set_ylabel("ln(treated units / control units)")
+a1.set_title("Treated categories gain on control after 22 Sep in both years;\\nmore in the year of the cut", fontsize=10, loc="left")
+a1.legend(frameon=False, fontsize=8.5, loc="upper left")
+d = 100 * (np.exp(g["_draws"]) - 1)
+a2.hist(d, bins=60, color=ACCENT, alpha=.75)
+a2.axvline(g["net_pct"], color=INK, lw=1.4)
+a2.axvline(g["true_pct"], color=GOOD, lw=1.4, ls="--")
+for x in g["net_ci95_bootstrap_pct"]:
+    a2.axvline(x, color=INK, lw=.8, ls=":")
+a2.axvline(0, color=BAD, lw=1)
+a2.text(g["net_pct"], a2.get_ylim()[1] * .97, f" estimate {g['net_pct']:+.1f}%", fontsize=8.5, va="top")
+a2.text(g["true_pct"], a2.get_ylim()[1] * .85, f" true {g['true_pct']:+.0f}%", fontsize=8.5, va="top", color=GOOD)
+a2.xaxis.set_major_formatter(mtick.PercentFormatter(decimals=0))
+a2.set_yticks([])
+a2.set_title(f"Net effect, 10,000 week-block resamples:\\n95% CI {lo:+.1f}% to {hi:+.1f}%", fontsize=10, loc="left")
+fig.tight_layout(); fig.savefig(IMG / "04_gst_did_interval.png", bbox_inches="tight"); plt.show()"""),
+    ("md", """\
+The interval is wide (eight weeks per window is not much), but it excludes zero and contains the true +12%. The placebo year matters:
+its own DiD interval shows how much of the raw +20% Diwali alone can produce."""),
+    ("code", """\
+lo, hi = g["placebo_ci95_bootstrap_pct"]
+print(f"placebo-year DiD {g['placebo_did_pct']:+.1f}%, 95% CI [{lo:+.1f}%, {hi:+.1f}%]")"""),
+    ("md", """\
+### 3b. Q17 · List-price increases: is "no effect" a finding or a lack of data?
+
+The pooled estimate (actual units ÷ expected units − 1) is resampled by SKU, so a SKU with two increases moves as one unit. The
+minimum detectable effect says what the data could have found: the smallest change that a test at 5% would catch 80% of the time."""),
+    ("code", """\
+p, bands = r["price_increases"], r["_bands"]
+print(f"all {int(bands.iloc[-1].events)} increases on {int(bands.iloc[-1].skus)} SKUs: net {p['net_change_pct']:+.1f}%, "
+      f"95% CI [{p['net_ci95_pct'][0]:+.1f}%, {p['net_ci95_pct'][1]:+.1f}%]; elasticity {p['elasticity']:+.2f} "
+      f"[{p['elasticity_ci95'][0]:+.2f}, {p['elasticity_ci95'][1]:+.2f}]")
+print(f"minimum detectable change: {p['minimum_detectable_change_pct']:.1f}% of units, i.e. an elasticity of about "
+      f"{p['minimum_detectable_elasticity']:.2f} at the average increase of {bands.iloc[-1].avg_increase_pct:.1f}%")
+print(bands.round(2).to_string(index=False))
+
+fig, ax = plt.subplots(figsize=(8.5, 2.9))
+lab = {"1 under 7%": "under 7%", "2 7-9%": "7-9%", "3 10% and over": "10% and over", "4 All increases": "all increases"}
+for i, b in bands.iloc[::-1].reset_index(drop=True).iterrows():
+    col = INK if b.band.startswith("4") else ACCENT
+    ax.plot([b.ci_low_pct, b.ci_high_pct], [i, i], color=col, lw=2.2, solid_capstyle="round")
+    ax.plot(b.net_change_pct, i, "o", color=col, ms=7)
+    ax.text(b.ci_high_pct + .8, i, f"{lab[b.band]}  ({int(b.events)} increases)  {b.net_change_pct:+.1f}%", va="center", fontsize=9)
+ax.axvline(0, color=GOOD, lw=1.2, ls="--")
+ax.set_yticks([])
+ax.xaxis.set_major_formatter(mtick.PercentFormatter(decimals=0))
+ax.set_xlim(bands.ci_low_pct.min() - 2, bands.ci_high_pct.max() + 28)
+ax.set_xlabel("units after the increase vs expected (95% CI, SKU bootstrap); dashed line = the generator's true effect, zero")
+ax.set_title("Every band's interval includes zero; the size bands are too small to rank", fontsize=10, loc="left")
+fig.tight_layout(); fig.savefig(IMG / "04_price_increase_intervals.png", bbox_inches="tight"); plt.show()"""),
+    ("md", """\
+### 3c. Q11 · Gold upgrade: a comparison group from placebo thresholds
+
+Wednesday's answer: spend falls after a Gold upgrade, and the fall shrinks once the qualifying order is removed. But Gold is earned by a
+burst of spend, so any customer who crosses *any* spend threshold should look the same. That gives a comparison group without any
+customer data the CRM lacks: crossing Rs 8,000, 10,000 … 32,000 (except 20,000) is earned the same way and changes nothing.
+
+For each threshold: pooled spend in the 180 days after crossing ÷ the 180 days before. If Gold mattered, the Rs 20,000 point would sit
+off the curve its placebo neighbours trace (a regression discontinuity across thresholds). Two versions: all spend, and spend without
+the order that crossed the threshold."""),
+    ("code", """\
+gd, curve = r["gold_upgrade"], r["_curve"]
+print(f"{gd['customers']:,} customers cross at least one threshold in the window")
+print(curve[["threshold", "customers", "ratio_all_spend", "ratio_ex_qualifying_order"]].round(3).to_string(index=False))
+for k, name in (("all_spend", "all spend"), ("ex_qualifying_order", "without the qualifying order")):
+    x = gd[k]
+    print(f"\\n{name}: naive after/before at Rs 20,000 = {x['naive_before_after_pct']:+.1f}%")
+    print(f"  gap to the line through the placebo neighbours: {x['effect_pct']:+.1f}%  "
+          f"[{x['ci95_pct'][0]:+.1f}%, {x['ci95_pct'][1]:+.1f}%]")
+    print("  the same gap at each centre:  " + ", ".join(f"Rs {c['threshold'] // 1000}k {c['effect_pct']:+.1f}%" for c in x["placebo_centres"]))
+    print(f"  average placebo gap {x['mean_placebo_gap_pct']:+.1f}%  ->  placebo-calibrated Gold effect "
+          f"{x['placebo_calibrated_pct']:+.1f}% [{x['placebo_calibrated_ci95_pct'][0]:+.1f}%, {x['placebo_calibrated_ci95_pct'][1]:+.1f}%]")"""),
+    ("md", """\
+On the measure without the qualifying order, the plain gap at Rs 20,000 is negative and its interval just excludes zero, which would read
+as "Gold lowers spend". The placebo centres show why that is wrong: Rs 14k, 16k and 22k, where nothing happens, show gaps as large or
+larger. The ratio curve bends, and a straight line through any point's neighbours sits above it. A bootstrap interval only measures
+sampling noise; it cannot see a misspecified line. Subtracting the average placebo gap removes the bend, and the Gold effect is
+indistinguishable from zero on both measures."""),
+    ("code", """\
+fig, (a1, a2) = plt.subplots(1, 2, figsize=(11.5, 3.9))
+th = curve.threshold / 1000
+for ax, k, title in ((a1, "all_spend", "All spend"), (a2, "ex_qualifying_order", "Without the order that crossed the threshold")):
+    y, lo, hi = curve[f"ratio_{k}"], curve[f"ratio_{k}_ci_low"], curve[f"ratio_{k}_ci_high"]
+    ax.fill_between(th, lo, hi, color=MUTED, alpha=.25, lw=0)
+    ax.plot(th, y, "o-", color=MUTED, ms=4, lw=1.2)
+    gi = curve.threshold == 20000
+    ax.errorbar(th[gi], y[gi], yerr=[y[gi] - lo[gi], hi[gi] - y[gi]], fmt="o", color=ACCENT, ms=8, capsize=3)
+    ax.annotate("Rs 20,000 = Gold", (20, y[gi].iloc[0]), xytext=(10, 12), textcoords="offset points", color=ACCENT, fontsize=9)
+    x = gd[k]
+    ax.set_title(f"{title}: calibrated Gold effect {x['placebo_calibrated_pct']:+.1f}%\\n"
+                 f"(95% CI {x['placebo_calibrated_ci95_pct'][0]:+.1f}% to {x['placebo_calibrated_ci95_pct'][1]:+.1f}%)", fontsize=10, loc="left")
+    ax.set_xlabel("cumulative spend threshold crossed (Rs '000)")
+a1.set_ylabel("spend 180 days after / 180 days before")
+fig.tight_layout(); fig.savefig(IMG / "04_gold_placebo_thresholds.png", bbox_inches="tight"); plt.show()"""),
+    ("md", "### 3d. Every estimate against the truth the generator used"),
+    ("code", """\
+summ = pd.DataFrame(json.loads((VAL / "stats.json").read_text())["summary"])
+summ"""),
+    ("md", """\
+Six of the seven intervals contain the true effect. The one that misses is the uncalibrated Gold gap on the curved measure, which is
+the lesson of section 3c: check a method on placebos before reading its interval. In real data there is no answer key, and the placebo
+centres are the only warning."""),
+    ("md", """\
+## 4. Query plans
+
+`profile_queries.py` runs every query with DuckDB's JSON profiler and walks the plan. What matters at this size is not milliseconds but
+the shape of the plan: no join should fall back to a nested loop, and no intermediate result should be far larger than the tables."""),
+    ("code", """\
+prof = pd.read_csv(VAL / "query_profile.csv")
+print(f"{len(prof)} queries, nested-loop joins: {prof.nested_loop_joins.sum()}")
+print(prof.sort_values("max_intermediate_rows", ascending=False)[["query", "joins", "max_intermediate_rows", "max_rows_operator"]]
+      .head(6).to_string(index=False))"""),
+    ("md", """\
+Q23 is the outlier: its as-of balance range-joins every order to every month-end on or after it (`order_date <= month_end`), and DuckDB
+runs that as a piecewise merge join producing over a million rows. The same balance is a running sum of signed events: +order value in
+the month the order is placed, −order value in the month its cash arrives. Both forms are run on month-ends and on a daily spine,
+and must give the same answer."""),
+    ("code", """\
+import subprocess
+out = subprocess.run([sys.executable, str(ROOT / "src/profile_queries.py")], capture_output=True, text=True, check=True).stdout
+print("\\n".join(l for l in out.splitlines() if "matches range join" in l))
+rw = pd.read_csv(VAL / "q23_rewrite.csv")
+print(rw[["variant", "periods", "max_intermediate_rows", "rows_through_plan", "joins"]].to_string(index=False))
+day = rw.set_index("variant")
+print(f"\\ndaily spine: largest intermediate result {day.loc['daily, range join', 'max_intermediate_rows'] / day.loc['daily, running sum', 'max_intermediate_rows']:.0f}x "
+      "smaller with the running sum; wall times vary by machine and are in data/validation/q23_rewrite.csv")
+
+fig, ax = plt.subplots(figsize=(8.5, 2.8))
+order = ["month-end, range join (Q23)", "month-end, running sum", "daily, range join", "daily, running sum"]
+vals = day.loc[order, "max_intermediate_rows"]
+cols = [MUTED, ACCENT, MUTED, ACCENT]
+ax.barh(range(4)[::-1], vals, color=cols)
+for i, (k, v) in enumerate(vals.items()):
+    ax.text(v * 1.15, 3 - i, f"{k}: {v:,.0f}", va="center", fontsize=9)
+ax.set_xscale("log"); ax.set_yticks([]); ax.set_xlim(1e5, 1e9)
+ax.set_xlabel("largest intermediate result in the plan (rows, log scale)")
+ax.set_title("A running sum keeps the receivable query flat as the spine gets finer", fontsize=10, loc="left")
+fig.tight_layout(); fig.savefig(IMG / "04_q23_plan_rows.png", bbox_inches="tight"); plt.show()"""),
+    ("md", """\
+## What this notebook establishes
+- The headline numbers come out the same from an independent pandas implementation on the raw files, so the SQL pipeline is not
+  just consistent with itself.
+- Q16: the GST cut raised units in the cut categories; the 95% interval is wide but excludes zero and contains the true +12%.
+- Q17: price increases show no unit response, and the data could only have detected a fairly large one. "No effect found" is the
+  honest wording, not "demand is inelastic".
+- Q11: against placebo thresholds, Gold shows no effect on spend. The uncalibrated version of the same test would have reported a
+  small, "significant" fall, which is why every causal estimate here is run on placebos first.
+- Q11 itself was corrected: the qualifying order is now the one that crossed Rs 20,000, found when the stats input failed to tie.
+- No query uses a nested-loop join; the one range join that grows with the spine (Q23) has a running-sum form with the same output."""),
+]
+
+NOTEBOOKS = {"01_data_quality.ipynb": NB01, "02_warehouse_eda.ipynb": NB02, "03_sql_deep_dive.ipynb": NB03,
+             "04_validation_statistics.ipynb": NB04}
 
 
 def build(name: str, cells: list[tuple[str, str]]) -> None:

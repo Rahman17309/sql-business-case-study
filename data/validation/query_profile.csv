@@ -1,28 +1,28 @@
 query,file,ms_median,operators,joins,nested_loop_joins,max_intermediate_rows,max_rows_operator,rows_through_plan
-q01_sales_by_month,sql/q01_sales_by_month.sql,14.3,22,HASH_JOIN x3,0,214812,PROJECTION,1226057
-q02_channel_mix,sql/q02_channel_mix.sql,35.6,24,HASH_JOIN x2,0,214812,HASH_JOIN,1663069
-q03_like_for_like,sql/q03_like_for_like.sql,20.7,35,HASH_JOIN x3,0,214812,PROJECTION,3437857
-q04_store_productivity,sql/q04_store_productivity.sql,12.2,33,HASH_JOIN x3,0,95580,HASH_JOIN,722197
-q05_sku_margin_pareto,sql/q05_sku_margin_pareto.sql,10.1,20,HASH_JOIN x1,0,214812,PROJECTION,652777
-q06_diwali_aligned,sql/q06_diwali_aligned.sql,8.3,26,HASH_JOIN x2,0,63760,PROJECTION,258176
-q07_new_vs_returning,sql/q07_new_vs_returning.sql,62.5,29,HASH_JOIN x4,0,214812,HASH_JOIN,2206540
-q08_repeat_rate,sql/q08_repeat_rate.sql,35.0,15,HASH_JOIN x1,0,89996,PROJECTION,520371
-q09_customer_concentration,sql/q09_customer_concentration.sql,63.4,25,HASH_JOIN x2,0,155277,PROJECTION,1685610
-q10_omnichannel,sql/q10_omnichannel.sql,66.1,29,HASH_JOIN x2,0,155277,PROJECTION,1205815
-q11_gold_upgrade,sql/q11_gold_upgrade.sql,59.2,52,HASH_JOIN x5,0,214812,READ_PARQUET,974283
-q12_city_at_order_time,sql/q12_city_at_order_time.sql,27.3,27,HASH_JOIN x3,0,155277,PROJECTION,1605135
-q13_coupon_campaigns,sql/q13_coupon_campaigns.sql,74.4,14,HASH_JOIN x1; PIECEWISE_MERGE_JOIN x1,0,214812,PROJECTION,1207164
-q14_welcome_coupon_cohort,sql/q14_welcome_coupon_cohort.sql,38.7,16,none,0,89996,PROJECTION,347298
-q15_gst_pass_through,sql/q15_gst_pass_through.sql,7.6,25,HASH_JOIN x3,0,1515,READ_PARQUET,9346
-q16_gst_cut_did,sql/q16_gst_cut_did.sql,13.8,41,HASH_JOIN x4,0,119430,READ_PARQUET,472927
-q17_price_increase_units,sql/q17_price_increase_units.sql,63.6,45,HASH_JOIN x5,0,399610,PROJECTION,2151714
-q18_returns,sql/q18_returns.sql,15.3,26,HASH_JOIN x5,0,208788,PROJECTION,663800
-q19_delivery_performance,sql/q19_delivery_performance.sql,38.6,22,HASH_JOIN x2,0,124361,READ_PARQUET,774221
-q20_rto_cod,sql/q20_rto_cod.sql,8.5,21,none,0,60680,PROJECTION,242796
-q21_payment_failures,sql/q21_payment_failures.sql,23.8,20,HASH_JOIN x1,0,135314,READ_PARQUET,674331
-q22_cancellations,sql/q22_cancellations.sql,11.1,20,HASH_JOIN x1,0,124361,PROJECTION,746288
-q23_order_to_cash,sql/q23_order_to_cash.sql,64.4,37,HASH_JOIN x6; PIECEWISE_MERGE_JOIN x1,0,1310614,PIECEWISE_MERGE_JOIN,2730288
+q01_sales_by_month,sql/q01_sales_by_month.sql,15.5,22,HASH_JOIN x3,0,214812,PROJECTION,1226057
+q02_channel_mix,sql/q02_channel_mix.sql,38.0,24,HASH_JOIN x2,0,214812,HASH_JOIN,1663069
+q03_like_for_like,sql/q03_like_for_like.sql,21.5,35,HASH_JOIN x3,0,214812,PROJECTION,3437857
+q04_store_productivity,sql/q04_store_productivity.sql,13.1,33,HASH_JOIN x3,0,95580,HASH_JOIN,722197
+q05_sku_margin_pareto,sql/q05_sku_margin_pareto.sql,11.1,20,HASH_JOIN x1,0,214812,PROJECTION,652777
+q06_diwali_aligned,sql/q06_diwali_aligned.sql,9.1,26,HASH_JOIN x2,0,63760,PROJECTION,258176
+q07_new_vs_returning,sql/q07_new_vs_returning.sql,66.2,29,HASH_JOIN x4,0,214812,HASH_JOIN,2206540
+q08_repeat_rate,sql/q08_repeat_rate.sql,37.3,15,HASH_JOIN x1,0,89996,PROJECTION,520371
+q09_customer_concentration,sql/q09_customer_concentration.sql,64.4,25,HASH_JOIN x2,0,155277,PROJECTION,1685610
+q10_omnichannel,sql/q10_omnichannel.sql,63.6,29,HASH_JOIN x2,0,155277,PROJECTION,1205815
+q11_gold_upgrade,sql/q11_gold_upgrade.sql,59.9,52,HASH_JOIN x5,0,214812,READ_PARQUET,974283
+q12_city_at_order_time,sql/q12_city_at_order_time.sql,30.1,27,HASH_JOIN x3,0,155277,PROJECTION,1605135
+q13_coupon_campaigns,sql/q13_coupon_campaigns.sql,79.8,14,HASH_JOIN x1; PIECEWISE_MERGE_JOIN x1,0,214812,PROJECTION,1207164
+q14_welcome_coupon_cohort,sql/q14_welcome_coupon_cohort.sql,40.8,16,none,0,89996,PROJECTION,347298
+q15_gst_pass_through,sql/q15_gst_pass_through.sql,8.7,25,HASH_JOIN x3,0,1515,READ_PARQUET,9346
+q16_gst_cut_did,sql/q16_gst_cut_did.sql,15.5,41,HASH_JOIN x4,0,119430,READ_PARQUET,472927
+q17_price_increase_units,sql/q17_price_increase_units.sql,66.1,45,HASH_JOIN x5,0,399610,PROJECTION,2151714
+q18_returns,sql/q18_returns.sql,16.7,26,HASH_JOIN x5,0,208788,PROJECTION,663800
+q19_delivery_performance,sql/q19_delivery_performance.sql,38.8,22,HASH_JOIN x2,0,124361,READ_PARQUET,774221
+q20_rto_cod,sql/q20_rto_cod.sql,8.8,21,none,0,60680,PROJECTION,242796
+q21_payment_failures,sql/q21_payment_failures.sql,23.5,20,HASH_JOIN x1,0,135314,READ_PARQUET,674331
+q22_cancellations,sql/q22_cancellations.sql,11.3,20,HASH_JOIN x1,0,124361,PROJECTION,746288
+q23_order_to_cash,sql/q23_order_to_cash.sql,63.9,37,HASH_JOIN x6; PIECEWISE_MERGE_JOIN x1,0,1310614,PIECEWISE_MERGE_JOIN,2730288
 q24_marketplace_settlement,sql/q24_marketplace_settlement.sql,28.7,31,HASH_JOIN x3,0,59056,READ_PARQUET,273982
-s1_threshold_windows,sql/stats/s1_threshold_windows.sql,149.3,29,HASH_JOIN x3; PIECEWISE_MERGE_JOIN x1,0,252859,PROJECTION,2650841
-s2_gst_did_daily,sql/stats/s2_gst_did_daily.sql,12.5,20,HASH_JOIN x3,0,119430,READ_PARQUET,334796
-s3_price_increase_events,sql/stats/s3_price_increase_events.sql,70.7,30,HASH_JOIN x5,0,399610,PROJECTION,2152013
+s1_threshold_windows,sql/stats/s1_threshold_windows.sql,157.3,29,HASH_JOIN x3; PIECEWISE_MERGE_JOIN x1,0,252859,PROJECTION,2650841
+s2_gst_did_daily,sql/stats/s2_gst_did_daily.sql,11.1,20,HASH_JOIN x3,0,119430,READ_PARQUET,334796
+s3_price_increase_events,sql/stats/s3_price_increase_events.sql,66.6,30,HASH_JOIN x5,0,399610,PROJECTION,2152013
