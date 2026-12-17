@@ -6,9 +6,10 @@ project builds the company's first analytics warehouse from the raw extracts and
 leadership team in **DuckDB SQL** (CTEs, window functions, slowly changing dimensions), with every answer reconciled
 to finance totals.
 
-> Status: **in progress, day 3 of 7** (week of 14–20 Dec 2026). Done: business problem, source data, staging and cleaning
+> Status: **in progress, day 4 of 7** (week of 14–20 Dec 2026). Done: business problem, source data, staging and cleaning
 > pipeline (Mon); star-schema warehouse with an SCD Type 2 customer dimension, 37 warehouse tests and the first EDA (Tue);
-> the 24 questions answered in SQL, one file each, with 17 tie-out checks (Wed).
+> the 24 questions answered in SQL, one file each, with 17 tie-out checks (Wed); validation back to the raw files, 95% intervals
+> and comparison groups for the three causal questions, and query plans (Thu).
 
 ## The business problem
 
@@ -223,7 +224,7 @@ and marketplace cash collected in April 2026 for March orders, outside the calen
 | 8 | 365-day repeat rate: 51.0–62.9% by first quarter and channel. Letting `avg()` drop customers with no second order would report **96.3%** instead of 57.2%. |
 | 9 | The top 10% of customers make 39.2% of customer sales (ties to notebook 02). |
 | 10 | Among customers with 2+ orders, omnichannel customers spend Rs 14,998 a year vs Rs 10,981 online-only and Rs 12,182 store-only. |
-| 11 | Spend in the 180 days after a Gold upgrade is 58% below the 180 days before, and 23% below once the order that earned Gold is removed. No evidence yet that Gold lifts spend; a comparison group comes on Thursday. |
+| 11 | Spend in the 180 days after a Gold upgrade is 58% below the 180 days before, and 23% below once the order that earned Gold is removed. Against customers crossing placebo spend thresholds (Day 4), Gold has **no measurable effect** (+0.4%, 95% CI −3.1% to +4.0%). |
 | 12 | 3.25% of customer sales sit in a different city at order time than the customer's current city; cities without a store are overstated by 8–12% when current city is used. |
 
 **C. Pricing, promotions and tax**
@@ -258,8 +259,71 @@ and marketplace cash collected in April 2026 for March orders, outside the calen
 ![Month-end receivables](images/03_month_end_receivables.png)
 
 **Four answers changed once the trap was handled:** repeat rates (NULLs and censoring), the Gold uplift (the qualifying order), the GST
-volume effect (a festive placebo) and price increases (selection on a good month). Thursday adds confidence intervals for Q16 and Q17,
-a comparison group for Q11, query plans, and reconciliation of the answers back to the source extracts.
+volume effect (a festive placebo) and price increases (selection on a good month). Day 4 below puts intervals on the causal ones.
+
+## Day 4: validation and statistics
+
+Wednesday's answers tie to the warehouse. Day 4 tests them from four other directions. [Notebook 04](notebooks/04_validation_statistics.ipynb)
+shows every result; the code is `src/validate_stats.py`, `src/reconcile_source.py` and `src/profile_queries.py`, and the inputs to the
+statistics are SQL files in [`sql/stats/`](sql/stats/).
+
+**1. Back to the raw files, with different code.** Every earlier check runs inside the same DuckDB pipeline, so a wrong cleaning rule
+would pass all of them. `reconcile_source.py` re-implements the documented rules in **pandas** (no SQL, no import from the cleaning code)
+and must reproduce 12 headline numbers from the raw CSVs: orders by FY, cancellations, RTO, order value, cash captured, refunds and the
+31 March receivable. **All 12 match.** On its first run it was 3 orders out, and the bug was in the new code: one QA account's email is
+stored as `"  Qa4@Homeco-Test.In "` and the pandas test was case-sensitive.
+
+**2. One test chain.** From raw file to published answer, **110 of 110 checks pass**: 28 cleaning validations, 37 warehouse tests, 17
+answer tie-outs, 16 tie-outs of the statistics inputs to Q11, Q16 and Q17, and the 12 source reconciliations. Each layer stops the build
+if a check fails.
+
+**3. Intervals and comparison groups for the three causal questions.** Bootstraps (10,000 draws) resample the unit that varies
+together: weeks for the DiD, SKUs for price increases, customers for Gold. The data are generated, so the true effects are known, and
+each method is scored against them.
+
+| Question | Wednesday | Day 4: estimate and 95% interval | True effect |
+|---|---|---|---:|
+| Q16 GST cut → units in the cut categories | +12.9% (DiD net of a placebo year) | **+12.9%, CI +4.2% to +22.5%** (week-block bootstrap); weekly regression +13.5%, CI +3.3% to +24.7%, p = 0.010 | +12% |
+| Q17 list-price increase → units | 0.0% (343 increases) | **0.0%, CI −3.7% to +6.1%**; elasticity 0.00 (−0.42 to +0.70) | 0% |
+| Q11 Gold upgrade → 180-day spend | −58% / −23% before vs after | **+0.4%, CI −3.1% to +4.0%** against placebo thresholds | 0% |
+
+- **Q16:** the interval is wide, because each window is only eight weeks, but it excludes zero (99.9% of resamples are above it) and
+  contains the true +12%. The placebo year alone shows +6.3% (CI −0.6% to +13.0%): that is how much of the raw +20.0% Diwali can produce.
+
+  ![GST DiD interval](images/04_gst_did_interval.png)
+
+- **Q17:** "no effect" is the right reading, but only with its limit attached. With 343 increases on 292 SKUs, the smallest change the
+  data could detect (80% power, 5% test) is **7.1%** of units, an elasticity of about 0.80 at the average 8.8% increase. A real
+  elasticity of −0.5 could have been missed. The three size bands are too small to rank: every band's interval includes zero.
+
+  ![Price increase intervals](images/04_price_increase_intervals.png)
+
+- **Q11, a comparison group without new data.** Gold is earned by a burst of spend, so spend falls after *any* spend threshold. Crossing
+  Rs 8,000, 10,000 … 32,000 is earned the same way and changes nothing, so 12 placebo thresholds trace what "no effect" looks like
+  (7,943 customers). If Gold mattered, the Rs 20,000 point would sit off that curve. It does not: the after/before ratio at Rs 20,000
+  (0.415) is in line with its neighbours (0.420 at Rs 18,000, 0.416 at Rs 22,000).
+
+  ![Gold vs placebo thresholds](images/04_gold_placebo_thresholds.png)
+
+- **The one estimate that missed the truth, and why.** On spend without the qualifying order, the plain gap between Rs 20,000 and a line
+  through its neighbours is −3.6% with an interval of −6.9% to −0.2%: a "significant" fall that is not real. The same test at the placebo
+  centres finds gaps as large where nothing happens (−9.7% at Rs 14,000, −4.2% at 16,000, −3.7% at 22,000), because the curve bends and a
+  straight line through any point's neighbours sits above it. A bootstrap interval measures sampling noise, not a wrong model.
+  Subtracting the average placebo gap gives **+0.0% (CI −3.9% to +4.2%)**. Six of the seven intervals contain the true effect; the
+  seventh is why every causal estimate here is run on placebos first.
+- **Q11 corrected.** Tying the statistics inputs back to Q11 failed on the first run (Rs 8,396 vs 8,402). Q11 had taken "the last order
+  before the upgrade" as the qualifying order; for **4 customers** that was a second order placed in the two hours before the upgrade
+  was logged. Q11 now uses the order that crossed Rs 20,000. The headline (−23%) is unchanged.
+
+**4. Query plans.** `profile_queries.py` runs all 27 queries with DuckDB's JSON profiler and walks each plan. **No join falls back to a
+nested loop**; range conditions run as piecewise merge joins. The one plan that grows with its input is Q23's month-end receivable: it
+joins every order to every later month-end, **1,310,614** intermediate rows. Written as a running sum of signed events (+order value in
+the month it is placed, −order value when its cash arrives), the largest intermediate result is **240,827** rows with the same output.
+On a daily spine (what a dashboard with a daily receivable line needs) the range join reaches **38,007,814** rows, 158 times the
+running sum, which stays at 240,827. Open-order counts match exactly; rupee amounts differ by Re 1 on 4 of 730 days from float
+rounding in a long running total.
+
+![Q23 plan rows](images/04_q23_plan_rows.png)
 
 ## Week plan
 
@@ -268,7 +332,7 @@ a comparison group for Q11, query plans, and reconciliation of the answers back 
 | Mon | Business problem, 24 questions, source data, staging and cleaning pipeline, data-quality notebook | done |
 | Tue | Warehouse: star schema (SCD2 customer, effective-dated price and tax, line-grain facts), first EDA | done |
 | Wed | SQL deep-dive: the 24 questions, one SQL file each, 17 tie-out checks | done |
-| Thu | Validation: warehouse tests, reconciliation to source, query plans; statistics for the pricing questions | |
+| Thu | Validation: reconciliation to source in pandas, 110-check chain, intervals and placebo comparison groups for Q11/Q16/Q17, query plans | done |
 | Fri | Query-console dashboard: pick a question, see the answer, the chart and the SQL | |
 | Sat | Rupee impact, recommendations report, case-study page | |
 | Sun | Final README, interview Q&A, fresh-clone check | |
@@ -277,7 +341,8 @@ a comparison group for Q11, query plans, and reconciliation of the answers back 
 
 ```bash
 pip install -r requirements.txt
-./run_all.sh      # generate extracts -> clean -> warehouse -> 24 SQL answers (each stops if a check fails) -> notebooks
+./run_all.sh      # generate extracts -> clean -> warehouse -> 24 SQL answers -> statistics, source reconciliation, query plans
+                  # (each step stops if a check fails) -> notebooks
 ```
 
 ## Project structure
@@ -288,10 +353,15 @@ src/clean.py              staging and cleaning in DuckDB SQL, DQ log, quarantine
 src/build_warehouse.py    star schema (SCD2 customer, effective-dated price and GST, facts) + 37 tests
 src/run_queries.py        runs sql/q01-q24, saves data/answers, 17 tie-out checks
 sql/                      the 24 business questions, one DuckDB SQL file each
+sql/stats/                inputs for the statistics (threshold windows, daily DiD units, price events) and the Q23 rewrite
+src/validate_stats.py     bootstraps, weekly regression and placebo-threshold comparison; scored against known effects
+src/reconcile_source.py   independent pandas path from the raw CSVs to 12 headline numbers
+src/profile_queries.py    query plans for every query; Q23 range join vs running sum
 src/build_notebooks.py    notebook sources; src/run_notebooks.py executes them (nbclient)
 data/clean/               clean tables (Parquet), dq_log.csv, validation.json, quarantine.parquet
 data/warehouse/           dimensions and facts (Parquet), tests.json
 data/answers/             one CSV per question, index.json (titles, grain), checks.json
+data/validation/          stats.json and summaries, source reconciliation, query profiles
 data/truth/               what the generator injected, and true pre-move cities (used only for scoring)
 docs/data_dictionary.md   sources, traps, clean tables and definitions
 notebooks/                executed notebooks
