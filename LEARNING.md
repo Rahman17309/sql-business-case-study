@@ -227,3 +227,86 @@ range.
 A: Build a spine of month-end dates and join every order placed on or before that date (a range join), then keep the orders whose cash
 had not been captured by that date. Sum per month-end. The last month-end's balance should equal the cash collected after the period,
 which here it did (Rs 12,59,324).
+
+## Day 4 (Thu 17 Dec 2026): validation and statistics
+
+### What I did
+- Wrote `src/reconcile_source.py`, a second implementation in pandas (no SQL, nothing imported from the cleaning code) that rebuilds 12
+  headline numbers from the raw CSVs. All 12 match the warehouse and the answer files. Its first run was 3 orders out, and the bug was
+  mine: a case-sensitive email test missed a QA account stored as `"  Qa4@Homeco-Test.In "`.
+- Put the whole test chain in one table: 110 of 110 checks pass from raw file to answer (28 cleaning, 37 warehouse, 17 answer tie-outs,
+  16 statistics-input tie-outs, 12 source reconciliations).
+- Wrote the inputs for the statistics as SQL (`sql/stats/`) and `src/validate_stats.py` for the estimates: a week-block bootstrap and a
+  weekly regression for the GST DiD, a SKU-cluster bootstrap and minimum detectable effect for price increases, and a placebo-threshold
+  comparison group for the Gold upgrade. Each estimate is scored against the effect the generator actually uses.
+- Fixed Q11: tying the new inputs back to it failed by Rs 6 on an average, which traced to 4 customers whose "last order before the
+  upgrade" was not the order that earned Gold.
+- Wrote `src/profile_queries.py`: profiles all 27 queries, confirms no nested-loop joins, and rewrites Q23's month-end range join as a
+  running sum with the same output.
+
+### Key concepts
+- **Independent re-implementation.** Tests inside one pipeline share its assumptions. A second path in another tool, written from the
+  documentation rather than the code, tests the rules themselves. When the two disagree, either side can be wrong; here it was the new one.
+- **Resample what varies together.** Weekly demand is shared by treated and control categories, so the DiD bootstrap draws whole weeks for
+  both groups. Two increases on the same SKU are not independent, so the price bootstrap draws SKUs. Customers cross several thresholds, so
+  the Gold bootstrap reweights customers across all of them at once.
+- **Two intervals for one estimate.** The week-block bootstrap (+4.2% to +22.5%) and a t interval on weekly log ratios (+3.3% to +24.7%)
+  agree. When two reasonable methods agree, the interval is not an artefact of one method.
+- **Minimum detectable effect.** "No significant effect" means nothing without it. With 343 price increases the data could only detect a
+  7.1% change in units (elasticity about 0.8), so the honest wording is "no effect found, and an elasticity of −0.5 could have been missed".
+- **Placebo thresholds as a comparison group.** Gold is earned by crossing Rs 20,000; crossing Rs 8,000 … 32,000 is earned the same way
+  and changes nothing. The placebos trace the "no effect" curve, and the treatment shows up only as a jump off it (a regression
+  discontinuity across thresholds instead of across a running variable).
+- **Intervals measure noise, not model error.** A straight line through a curved ratio curve leaves a gap even where nothing happens. The
+  bootstrap interval on that gap excluded zero (−6.9% to −0.2%) although the true effect is zero. Running the same test at placebo
+  centres exposed the bias (−9.7% at Rs 14,000) and subtracting it fixed the estimate (+0.0%).
+- **Reading a query plan.** At this data size timings hardly matter; the plan shape does. Hash joins for equality, piecewise merge (or IE)
+  joins for range conditions, and a nested-loop join only as a warning sign. The number to watch is the largest intermediate result
+  relative to the inputs.
+- **Range join vs running sum.** An as-of balance can be written as "join each item to every date after it" (rows = items × dates) or
+  as a running total of signed events (rows = events). Same answer; the second does not grow with the date spine (240,827 rows vs
+  38,007,814 on a daily spine). Floating-point sums can differ in the last paisa, so compare rupees with a tolerance and counts exactly.
+
+### Interview Q&A
+
+**Q: All your tests pass. How do you know the pipeline is right and not just consistent with itself?**
+A: Tests inside one pipeline share its rules, so a wrong rule passes them all. I add a second implementation from the documentation, in
+a different tool, for the numbers that matter most. Here pandas on the raw CSVs reproduced orders, cancellations, order value, cash,
+refunds and the year-end receivable. When it disagreed by 3 orders, I traced it to my new code (a case-sensitive email test), which is
+also useful: it shows the check can fail.
+
+**Q: Your DiD says +12.9%. How confident are you?**
+A: 95% interval +4.2% to +22.5% from resampling whole weeks, treated and control together, and +3.3% to +24.7% from a regression on
+weekly log ratios. It is clearly positive but imprecise, because eight weeks per window is not much. I would report "about +13%,
+plausibly anywhere from +4% to +22%", and say the placebo year alone produces +6% from Diwali, which is why it is subtracted.
+
+**Q: How do you bootstrap correctly when observations are not independent?**
+A: Resample the unit that varies together, not the row. Days in the same week share demand, so resample weeks; events on the same SKU
+share a SKU, so resample SKUs; one customer appears at several thresholds, so draw customers once per resample and reuse the draw
+everywhere they appear. Row-level resampling would give intervals that are too narrow.
+
+**Q: A test finds no effect of price increases. What do you tell the pricing team?**
+A: That we found no effect, and what we could have found. With 343 increases the minimum detectable change is about 7% of units, which
+at an 8.8% average increase is an elasticity of about 0.8. So "demand is inelastic" is not supported; "no large response" is. If they need
+to know whether elasticity is −0.3 or −0.6, they need more events or a planned test.
+
+**Q: You cannot randomise a loyalty tier. How would you estimate its effect?**
+A: Find people who went through the same process without the treatment. Gold is earned by crossing a spend threshold, and spend falls
+after any burst. So I measured spend after crossing twelve other thresholds that change nothing, which traces the expected fall at every
+spend level, and checked whether Rs 20,000 sits off that curve. It does not: +0.4%, CI −3.1% to +4.0%. A random holdout of the
+Gold benefits would still be the stronger test if the business can run one.
+
+**Q: Your confidence interval excludes zero but the true effect is zero. How can that happen?**
+A: The interval only covers sampling noise. If the model is wrong, the estimate is biased and the interval is centred in the wrong place.
+Here a straight line through a curved relationship produced a −3.6% "effect". Running the same test where nothing happens (placebo
+centres) showed similar gaps, which revealed the bias. So I run every causal method on placebos before I read its interval.
+
+**Q: How do you read a DuckDB or Postgres query plan?**
+A: Top down for the shape, bottom up for the rows. I check the join operators (hash for equality, merge or IE for ranges, nested loop is
+a red flag), where filters are applied, and the largest intermediate result. If an intermediate result is much bigger than the inputs,
+there is a fan-out: a range join, a many-to-many join, or a join at the wrong grain. `EXPLAIN ANALYZE` gives actual rows per operator.
+
+**Q: How would you speed up a query that computes a balance at every date?**
+A: Replace the range join (every item joined to every later date) with a running sum: one +amount event when the item opens and one
+−amount event when it closes, then `SUM() OVER (ORDER BY date)`. The work scales with the number of events, not events × dates. I proved
+the rewrite with a comparison against the original on both a monthly and a daily spine before using it.
