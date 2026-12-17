@@ -198,7 +198,7 @@
   "title": "Do customers spend more after a Gold upgrade? (tier at order time, from the SCD2 customer dimension)",
   "grain": "one row per comparison window. Upgrade time = valid_from of the customer's first Gold version. For each upgrade with 180 days of history and 180 days of follow-up inside the data, compare spend in the 180 days before with the 180 days after.",
   "caveat": "Gold is earned by spending Rs 20,000, so the \"before\" window contains the burst of spend that earned the tier. Part of any drop after the upgrade is regression to the mean, not the tier. The third row removes the qualifying order.",
-  "techniques": "SCD2 version lookup with MIN() FILTER, range joins on time windows, paired before/after per customer.",
+  "techniques": "SCD2 version lookup, a running SUM() OVER for the crossing order, FILTER windows, paired before/after per customer. Comparison group and 95% interval: sql/stats/s1_threshold_windows.sql and src/validate_stats.py (placebo thresholds).",
   "rows": 3,
   "columns": [
    "win",

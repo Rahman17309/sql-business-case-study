@@ -4,7 +4,8 @@
 -- follow-up inside the data, compare spend in the 180 days before with the 180 days after.
 -- Caveat: Gold is earned by spending Rs 20,000, so the "before" window contains the burst of spend that earned the tier.
 -- Part of any drop after the upgrade is regression to the mean, not the tier. The third row removes the qualifying order.
--- Techniques: SCD2 version lookup with MIN() FILTER, range joins on time windows, paired before/after per customer.
+-- Techniques: SCD2 version lookup, a running SUM() OVER for the crossing order, FILTER windows, paired before/after per customer.
+-- Comparison group and 95% interval: sql/stats/s1_threshold_windows.sql and src/validate_stats.py (placebo thresholds).
 WITH up AS (
     SELECT customer_id, min(valid_from) AS upgraded_at
     FROM dim_customer WHERE loyalty_tier = 'Gold' AND valid_from > TIMESTAMP '1900-01-01'
@@ -15,9 +16,13 @@ o AS (
     FROM fact_orders o JOIN fact_sales s USING (order_id)
     WHERE o.customer_id IN (SELECT customer_id FROM up)
     GROUP BY ALL),
-qual AS (                             -- the order that took the customer over the threshold: the last order before the upgrade
-    SELECT up.customer_id, arg_max(o.order_id, o.order_ts) AS qualifying_order
-    FROM up JOIN o ON o.customer_id = up.customer_id AND o.order_ts < up.upgraded_at GROUP BY 1),
+spend AS (                            -- the tier rule: cumulative order_total of delivered or completed orders
+    SELECT customer_id, order_id, order_ts,
+           sum(order_total) OVER (PARTITION BY customer_id ORDER BY order_ts, order_id) AS cum_spend
+    FROM fact_orders WHERE customer_id IN (SELECT customer_id FROM up) AND status IN ('DELIVERED', 'COMPLETED')),
+qual AS (                             -- the order that took the customer over Rs 20,000. Not "the last order before the
+    SELECT customer_id, arg_min(order_id, order_ts) AS qualifying_order   -- upgrade": 4 customers ordered again in the two
+    FROM spend WHERE cum_spend >= 20000 GROUP BY 1),                     -- hours before the upgrade was logged (Thu check)
 per AS (
     SELECT up.customer_id,
            coalesce(sum(o.realised) FILTER (WHERE o.order_ts >= up.upgraded_at - INTERVAL 180 DAY AND o.order_ts < up.upgraded_at), 0) AS before_180,
