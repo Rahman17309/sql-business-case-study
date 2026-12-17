@@ -178,3 +178,25 @@ Definitions that the answers add to the ones above:
 | Payment failure rate | FAILED / (FAILED + SUCCESS) gateway events, web and app prepaid methods | Q21 |
 | Outstanding at month-end | GST-inclusive value of orders placed by that date, not cancelled or RTO, with no cash captured by that date | Q23 |
 | Settlement lag | marketplace settlement date − delivery date | Q24 |
+
+## Validation outputs (`data/validation/`, built on Day 4)
+
+| File | Built by | Grain / content |
+|---|---|---|
+| `stats.json` | `src/validate_stats.py` | every estimate, interval, placebo gap and tie-out for Q11, Q16, Q17 (bootstrap: 10,000 draws, seed 2026) |
+| `stats_summary.csv` | `src/validate_stats.py` | one row per estimate: point, 95% interval, the generator's true effect, whether the interval covers it |
+| `gold_thresholds.csv` | `src/validate_stats.py` | one row per spend threshold (Rs 8,000–32,000): customers, summed spend before and after, ratios with intervals |
+| `price_bands.csv` | `src/validate_stats.py` | one row per price-increase band: events, SKUs, net change, elasticity, intervals |
+| `source_reconciliation.csv` | `src/reconcile_source.py` | one row per headline number: pandas-from-raw value, warehouse value, answer value, difference |
+| `source_steps.csv` | `src/reconcile_source.py` | row counts at each step of the pandas path |
+| `query_profile.csv` | `src/profile_queries.py` | one row per query: median ms (varies by machine), join operators, nested-loop joins, largest intermediate result |
+| `q23_rewrite.csv` | `src/profile_queries.py` | Q23 receivable as a range join vs a running sum, on month-end and daily spines |
+
+**Definitions added on Day 4**
+
+| Term | Definition |
+|---|---|
+| Qualifying order (Q11) | The order that took cumulative delivered-or-completed `order_total` to Rs 20,000 or more (the tier rule), not the last order before the logged upgrade |
+| Placebo threshold | A cumulative-spend level (Rs 8,000 … 32,000, except 20,000) crossed the same way as Gold but with no change for the customer |
+| Placebo-calibrated effect | Gap at Rs 20,000 to the line through its neighbours, minus the average of the same gap at six placebo centres |
+| Minimum detectable change | (1.96 + 0.84) × bootstrap standard error: the change a two-sided 5% test would detect 80% of the time |
