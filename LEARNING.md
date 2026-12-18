@@ -310,3 +310,59 @@ there is a fan-out: a range join, a many-to-many join, or a join at the wrong gr
 A: Replace the range join (every item joined to every later date) with a running sum: one +amount event when the item opens and one
 −amount event when it closes, then `SUM() OVER (ORDER BY date)`. The work scales with the number of events, not events × dates. I proved
 the rewrite with a comparison against the original on both a monthly and a daily spine before using it.
+
+## Day 5 (Fri 18 Dec 2026): the query console
+
+### What I did
+- Built `dashboard/homeco_sql_console.html`, one self-contained page: the 24 questions on the left, the finding as a headline on the
+  right, and a toggle between the chart, the answer table and the SQL file. Keyboard (`j`/`k`, `c`/`t`/`s`, `/` to filter), sortable
+  tables, copy-the-SQL, and deep links such as `#q16/chart`.
+- Made the build a test: `src/dashboard.py` re-runs all 24 SQL files and requires each output to be byte-identical to the published
+  answer CSV, requires the 17 answer and 16 statistics tie-outs to pass, and only then writes the page (29/29 page checks).
+- Wrote the headlines as code: one small function per question reads the answer table and returns a sentence. Writing them this way
+  caught a headline that would have been wrong: Q12's "understated by up to 100%" was the Unknown-city bucket, not a real city.
+- Wrote `src/screenshot_dashboard.py`: headless Chromium opens every question in every view at desktop and 390 px and fails on a JS
+  error, a missing chart, a short table, a broken shortcut or a sideways scroll (9/9 pass). It caught two real bugs: deep links did
+  nothing when only the hash changed, and the header overflowed a phone by 14 px.
+- Notebook 05 runs both scripts and lists the 24 headlines.
+
+### Key concepts
+- **Byte-identical regeneration as a test.** If the page re-executes the SQL and compares the CSV text, a change in the warehouse, the
+  SQL or the library version cannot silently change a published number. Comparing text is stricter than comparing values with a
+  tolerance, which is right here because the inputs are fixed; it only works because DuckDB runs on one thread (deterministic float sums).
+- **Generated prose.** A headline built from the table cannot drift from the table. The cost is that the code has to handle the edge
+  cases a human would notice (an Unknown bucket, a range that rounds to the same number, a percentage that should not carry a sign).
+- **Grammar of graphics specs as data.** A Vega-Lite spec is JSON, so Python can write one per question with the rows embedded. The
+  browser compiles it (`vegaLite.compile`) to a Vega dataflow and renders SVG. Chart, table and CSV share one source of rows.
+- **Measure text with the real font.** Chart libraries size axes by measuring label text. If they measure before the web font has
+  loaded, the layout is computed for the fallback font. Waiting for `document.fonts.ready` before the first render avoids it.
+- **`replaceState` vs `hashchange`.** Updating the URL with `history.replaceState` keeps a shareable link without adding history entries
+  and does not fire `hashchange`; a link that changes only the hash does fire it and needs a listener, or the page ignores it.
+- **Testing a UI like a pipeline.** The browser check asserts on outcomes (marks rendered, rows equal to the answer's row count, no
+  sideways scroll) rather than on pixels, so it does not break when the styling changes.
+
+### Interview Q&A
+
+**Q: How do you make sure a dashboard shows the same numbers as the analysis?**
+A: The dashboard build reads the published answer files and re-runs the queries behind them; if any output differs from the file, the
+page is not written. Headlines are generated from the same tables. Then a browser test checks that every view renders the full answer.
+In this project that is 29 checks at build time and 9 in the browser.
+
+**Q: Why not build this in Power BI or Tableau?**
+A: For a recurring operational report with many users, I would. This page has a different job: show 24 one-off answers next to the SQL
+that produced them, so a reviewer can check the logic. A single HTML file needs no licence or server, can live in the repository, and
+can be regenerated and tested in CI with the rest of the pipeline.
+
+**Q: Your test compares CSVs byte for byte. Isn't that brittle?**
+A: It is strict on purpose. The inputs are fixed Parquet files and DuckDB runs single-threaded, so the same query must give the same
+bytes. If a library upgrade changes rounding, I want to know before a number on the page changes. For live data I would compare
+values with a stated tolerance instead.
+
+**Q: A stakeholder says a chart "looks wrong". What do you do first?**
+A: Switch the same question to the table and the SQL. If the table matches the published answer and the SQL matches what was agreed,
+the issue is the chart's encoding (axis, sort, scale) or the reader's expectation, and I fix or explain that. If the table is wrong, it
+is a data or query problem, and the tie-out checks tell me which layer.
+
+**Q: How did you choose what to colour red?**
+A: Red is reserved for the answer that is a problem: the single SKU carrying Home Decor, spend after a Gold upgrade, COD
+cancellations, RTO. Everything else uses neutral or categorical colours, so red means "look here" rather than decoration.
