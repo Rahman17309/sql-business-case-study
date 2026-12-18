@@ -1,0 +1,38 @@
+[
+ {
+  "check": "all 24 questions render chart marks, every answer row and the full SQL file",
+  "pass": true
+ },
+ {
+  "check": "keyboard: j j t opens Q03 as a table",
+  "pass": true
+ },
+ {
+  "check": "keyboard: k s opens Q02 as SQL",
+  "pass": true
+ },
+ {
+  "check": "filter searches the SQL text too ('ntile' finds the queries that use NTILE)",
+  "pass": true
+ },
+ {
+  "check": "table sorts on header click (Q04 by sales per sq ft: JAI01 first)",
+  "pass": true
+ },
+ {
+  "check": "deep link #q16/chart opens Q16",
+  "pass": true
+ },
+ {
+  "check": "deep link #q23/sql opens the SQL view",
+  "pass": true
+ },
+ {
+  "check": "no sideways page scroll at 390 px (72 question x view combinations)",
+  "pass": true
+ },
+ {
+  "check": "no JavaScript or console errors",
+  "pass": true
+ }
+]
