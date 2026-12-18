@@ -1189,8 +1189,69 @@ fig.tight_layout(); fig.savefig(IMG / "04_q23_plan_rows.png", bbox_inches="tight
 - No query uses a nested-loop join; the one range join that grows with the spine (Q23) has a running-sum form with the same output."""),
 ]
 
+NB05 = [
+    ("md", """\
+# 05 · The query console: one page for the 24 answers
+
+Leadership asked 24 questions; the answers live in 24 CSV files and 24 SQL files. This notebook builds a single-file dashboard
+(`dashboard/homeco_sql_console.html`) where you pick a question and see the finding as a headline, then switch between the chart,
+the answer table and the SQL that produced it.
+
+The build is a test before it is a page. `src/dashboard.py`:
+1. executes every SQL file again against the warehouse; each output must be **byte-identical** to the published answer file,
+2. requires the 17 answer tie-outs and the 16 statistics-input tie-outs to pass, and attaches each one to its question,
+3. builds each headline from the answer table with code, so no number on the page is typed by hand,
+4. stops without writing the page if any check fails.
+
+`src/screenshot_dashboard.py` then opens the page in headless Chromium and fails on any JavaScript error, a question that does not
+render, a broken keyboard shortcut or deep link, or sideways scrolling at 390 px."""),
+    ("code", """\
+from pathlib import Path
+import json, re, subprocess, sys
+import pandas as pd
+from IPython.display import Image, display
+ROOT = Path.cwd().parent if Path.cwd().name == "notebooks" else Path.cwd()
+pd.set_option("display.width", 170, "display.max_colwidth", 120)
+out = subprocess.run([sys.executable, str(ROOT / "src/dashboard.py")], capture_output=True, text=True, check=True).stdout
+print(out.splitlines()[-1].split(";")[0] + ";" + out.splitlines()[-1].split(";")[1])   # timing varies by machine, so not printed here
+checks = pd.DataFrame(json.loads((ROOT / "dashboard/checks.json").read_text()))
+print(f"page checks passing: {int(checks['pass'].sum())}/{len(checks)}")
+checks[["check", "pass"]].tail(6)"""),
+    ("md", """\
+## The headlines, as the page shows them
+
+Each is a sentence returned by the function for that question in `src/dashboard.py`, reading only `data/answers/qNN.csv` (and,
+for Q11, Q16 and Q17, the intervals in `data/validation/stats_summary.csv`)."""),
+    ("code", """\
+html = (ROOT / "dashboard/homeco_sql_console.html").read_text()
+payload = json.loads(re.search(r"const D = (\\{.*?\\});\\nconst Q", html, re.S).group(1).replace("<\\\\/", "</"))
+heads = pd.DataFrame([{"id": q["id"], "section": q["section"], "headline": q["headline"], "rows": len(q["rows"])}
+                      for q in payload["questions"]])
+print(heads.to_string(index=False))"""),
+    ("md", """\
+## Browser check and screenshots"""),
+    ("code", """\
+out = subprocess.run([sys.executable, str(ROOT / "src/screenshot_dashboard.py")], capture_output=True, text=True, check=True).stdout
+print(out)"""),
+    ("code", """\
+display(Image(filename=str(ROOT / "images/05_console_q16_chart.png"), width=900))
+display(Image(filename=str(ROOT / "images/05_console_q23_sql.png"), width=900))
+display(Image(filename=str(ROOT / "images/05_console_mobile.png"), width=300))"""),
+    ("md", """\
+## Design choices
+- **Layout:** a query console, because the deliverable is the 24 queries. Question list on the left (a select box on a phone),
+  the answer on the right, a console line under it that reports rows, run time and the tie-outs that protect that answer.
+- **Type and colour:** JetBrains Mono for code, numbers and tables; Manrope for prose. The palette is an editor's syntax colours
+  on a dark background, used for meaning: orange for numbers, green for strings and passes, red only where the finding is a problem.
+- **Library:** Vega-Lite 5, compiled in the page and rendered as SVG; each spec carries the answer rows, so chart, table and CSV are
+  the same data.
+- **Interaction:** pick a question (click, `j`/`k`, or the filter, which also searches the SQL text), toggle chart / table / SQL
+  (`c`/`t`/`s`), sort any table column, copy the SQL, and share a deep link such as `#q16/chart`.
+- **One file:** fonts and libraries are inlined, so the page makes no external requests."""),
+]
+
 NOTEBOOKS = {"01_data_quality.ipynb": NB01, "02_warehouse_eda.ipynb": NB02, "03_sql_deep_dive.ipynb": NB03,
-             "04_validation_statistics.ipynb": NB04}
+             "04_validation_statistics.ipynb": NB04, "05_query_console.ipynb": NB05}
 
 
 def build(name: str, cells: list[tuple[str, str]]) -> None:
