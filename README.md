@@ -6,10 +6,12 @@ project builds the company's first analytics warehouse from the raw extracts and
 leadership team in **DuckDB SQL** (CTEs, window functions, slowly changing dimensions), with every answer reconciled
 to finance totals.
 
-> Status: **in progress, day 4 of 7** (week of 14–20 Dec 2026). Done: business problem, source data, staging and cleaning
+> Status: **in progress, day 5 of 7** (week of 14–20 Dec 2026). Done: business problem, source data, staging and cleaning
 > pipeline (Mon); star-schema warehouse with an SCD Type 2 customer dimension, 37 warehouse tests and the first EDA (Tue);
 > the 24 questions answered in SQL, one file each, with 17 tie-out checks (Wed); validation back to the raw files, 95% intervals
-> and comparison groups for the three causal questions, and query plans (Thu).
+> and comparison groups for the three causal questions, and query plans (Thu); a query-console dashboard for the 24 answers (Fri).
+>
+> **Live dashboard:** [rahman17309.github.io/work/sql-console-dashboard.html](https://rahman17309.github.io/work/sql-console-dashboard.html)
 
 ## The business problem
 
@@ -325,6 +327,41 @@ rounding in a long running total.
 
 ![Q23 plan rows](images/04_q23_plan_rows.png)
 
+## Day 5: the query console
+
+**[Open the dashboard](https://rahman17309.github.io/work/sql-console-dashboard.html)** (one file, also in
+[`dashboard/homeco_sql_console.html`](dashboard/homeco_sql_console.html)). Pick one of the 24 questions on the left and the page shows
+the finding as a headline, then the answer as a chart, as the table in `data/answers/`, or as the SQL file that produced it.
+
+![Query console, Q16 chart](images/05_console_q16_chart.png)
+
+**The build is a test before it is a page.** [`src/dashboard.py`](src/dashboard.py):
+- executes all 24 SQL files again against the warehouse; each output must be **byte-identical** to its published answer file;
+- requires the 17 answer tie-outs and the 16 statistics-input tie-outs to pass, and shows each one under the question it protects;
+- builds every headline from the answer table in code (one function per question), so no number on the page is typed by hand;
+- writes the page only if all **29 page checks** pass ([`dashboard/checks.json`](dashboard/checks.json)).
+
+[`src/screenshot_dashboard.py`](src/screenshot_dashboard.py) then opens the page in headless Chromium: every question must render chart
+marks, all of its answer rows and the whole SQL file; `j`/`k`/`t`/`s` and deep links must work; nothing may scroll sideways at 390 px
+across all 72 question-and-view combinations; any JavaScript error fails the run. **9/9 browser checks pass.**
+[Notebook 05](notebooks/05_query_console.ipynb) runs both and lists the 24 headlines.
+
+| | |
+|---|---|
+| ![SQL view](images/05_console_q23_sql.png) | ![Phone width](images/05_console_mobile.png) |
+
+**How it works**
+| | |
+|---|---|
+| Layout | A query console, because the deliverable is the queries: question list on the left (a select box on a phone), the answer on the right, and a console line that reports rows, run time and the tie-outs for that answer. Grain and techniques appear as SQL comments. |
+| Interaction | Click, `j`/`k` or the filter box (`/`), which also searches the SQL text. Toggle chart / table / SQL with `c`/`t`/`s`. Sort any table column. Copy the SQL. Share a deep link such as `#q16/chart`. |
+| Type and colour | JetBrains Mono for code, numbers and tables; Manrope for prose. An editor's syntax colours on a dark background, used for meaning: orange for numbers, green for strings and passes, red only where the finding is a problem (Q05 Home Decor, Q11 spend after Gold, Q22 COD). |
+| Charts | Vega-Lite 5, compiled in the page and rendered as SVG. Each spec carries the answer rows, so the chart, the table and the CSV are the same data. Labels sit on the bars and lines rather than in legends where possible. |
+| One file | Fonts and the two libraries are inlined (1.14 MB); the page makes no external requests. |
+
+Run times in the console line are medians of three runs on the build machine and change from build to build; the rows and the
+byte-identical match do not.
+
 ## Week plan
 
 | Day | Focus | Status |
@@ -333,7 +370,7 @@ rounding in a long running total.
 | Tue | Warehouse: star schema (SCD2 customer, effective-dated price and tax, line-grain facts), first EDA | done |
 | Wed | SQL deep-dive: the 24 questions, one SQL file each, 17 tie-out checks | done |
 | Thu | Validation: reconciliation to source in pandas, 110-check chain, intervals and placebo comparison groups for Q11/Q16/Q17, query plans | done |
-| Fri | Query-console dashboard: pick a question, see the answer, the chart and the SQL | |
+| Fri | Query-console dashboard: pick a question, see the finding, the chart, the table and the SQL; 29 page checks, 9 browser checks | done |
 | Sat | Rupee impact, recommendations report, case-study page | |
 | Sun | Final README, interview Q&A, fresh-clone check | |
 
@@ -342,7 +379,7 @@ rounding in a long running total.
 ```bash
 pip install -r requirements.txt
 ./run_all.sh      # generate extracts -> clean -> warehouse -> 24 SQL answers -> statistics, source reconciliation, query plans
-                  # (each step stops if a check fails) -> notebooks
+                  # -> query-console dashboard and browser check (each step stops if a check fails) -> notebooks
 ```
 
 ## Project structure
@@ -357,6 +394,9 @@ sql/stats/                inputs for the statistics (threshold windows, daily Di
 src/validate_stats.py     bootstraps, weekly regression and placebo-threshold comparison; scored against known effects
 src/reconcile_source.py   independent pandas path from the raw CSVs to 12 headline numbers
 src/profile_queries.py    query plans for every query; Q23 range join vs running sum
+src/dashboard.py          query console: re-runs the 24 queries, 29 page checks, headlines from the answers -> dashboard/
+src/screenshot_dashboard.py  headless-Chromium check of the page (JS errors, every question, 390 px) and screenshots
+dashboard/                template.html, vendor/ (Vega, Vega-Lite, fonts, licences), homeco_sql_console.html, checks
 src/build_notebooks.py    notebook sources; src/run_notebooks.py executes them (nbclient)
 data/clean/               clean tables (Parquet), dq_log.csv, validation.json, quarantine.parquet
 data/warehouse/           dimensions and facts (Parquet), tests.json
