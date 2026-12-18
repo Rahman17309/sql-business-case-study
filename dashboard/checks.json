@@ -1,0 +1,142 @@
+[
+ {
+  "check": "Q01 SQL re-run = data/answers/q01.csv (byte-identical)",
+  "pass": true,
+  "rows": 24
+ },
+ {
+  "check": "Q02 SQL re-run = data/answers/q02.csv (byte-identical)",
+  "pass": true,
+  "rows": 32
+ },
+ {
+  "check": "Q03 SQL re-run = data/answers/q03.csv (byte-identical)",
+  "pass": true,
+  "rows": 5
+ },
+ {
+  "check": "Q04 SQL re-run = data/answers/q04.csv (byte-identical)",
+  "pass": true,
+  "rows": 23
+ },
+ {
+  "check": "Q05 SQL re-run = data/answers/q05.csv (byte-identical)",
+  "pass": true,
+  "rows": 7
+ },
+ {
+  "check": "Q06 SQL re-run = data/answers/q06.csv (byte-identical)",
+  "pass": true,
+  "rows": 182
+ },
+ {
+  "check": "Q07 SQL re-run = data/answers/q07.csv (byte-identical)",
+  "pass": true,
+  "rows": 24
+ },
+ {
+  "check": "Q08 SQL re-run = data/answers/q08.csv (byte-identical)",
+  "pass": true,
+  "rows": 32
+ },
+ {
+  "check": "Q09 SQL re-run = data/answers/q09.csv (byte-identical)",
+  "pass": true,
+  "rows": 10
+ },
+ {
+  "check": "Q10 SQL re-run = data/answers/q10.csv (byte-identical)",
+  "pass": true,
+  "rows": 6
+ },
+ {
+  "check": "Q11 SQL re-run = data/answers/q11.csv (byte-identical)",
+  "pass": true,
+  "rows": 3
+ },
+ {
+  "check": "Q12 SQL re-run = data/answers/q12.csv (byte-identical)",
+  "pass": true,
+  "rows": 23
+ },
+ {
+  "check": "Q13 SQL re-run = data/answers/q13.csv (byte-identical)",
+  "pass": true,
+  "rows": 8
+ },
+ {
+  "check": "Q14 SQL re-run = data/answers/q14.csv (byte-identical)",
+  "pass": true,
+  "rows": 3
+ },
+ {
+  "check": "Q15 SQL re-run = data/answers/q15.csv (byte-identical)",
+  "pass": true,
+  "rows": 10
+ },
+ {
+  "check": "Q16 SQL re-run = data/answers/q16.csv (byte-identical)",
+  "pass": true,
+  "rows": 4
+ },
+ {
+  "check": "Q17 SQL re-run = data/answers/q17.csv (byte-identical)",
+  "pass": true,
+  "rows": 4
+ },
+ {
+  "check": "Q18 SQL re-run = data/answers/q18.csv (byte-identical)",
+  "pass": true,
+  "rows": 28
+ },
+ {
+  "check": "Q19 SQL re-run = data/answers/q19.csv (byte-identical)",
+  "pass": true,
+  "rows": 18
+ },
+ {
+  "check": "Q20 SQL re-run = data/answers/q20.csv (byte-identical)",
+  "pass": true,
+  "rows": 8
+ },
+ {
+  "check": "Q21 SQL re-run = data/answers/q21.csv (byte-identical)",
+  "pass": true,
+  "rows": 8
+ },
+ {
+  "check": "Q22 SQL re-run = data/answers/q22.csv (byte-identical)",
+  "pass": true,
+  "rows": 10
+ },
+ {
+  "check": "Q23 SQL re-run = data/answers/q23.csv (byte-identical)",
+  "pass": true,
+  "rows": 24
+ },
+ {
+  "check": "Q24 SQL re-run = data/answers/q24.csv (byte-identical)",
+  "pass": true,
+  "rows": 9
+ },
+ {
+  "check": "all 17 answer tie-outs pass (checks.json)",
+  "pass": true
+ },
+ {
+  "check": "all 16 statistics-input tie-outs pass (stats.json)",
+  "pass": true
+ },
+ {
+  "check": "a headline and a chart for every question",
+  "pass": true
+ },
+ {
+  "check": "Q01 realised sales on the page = fact_sales total (Rs 1 per row)",
+  "pass": true
+ },
+ {
+  "check": "every chart carries rows from its answer file",
+  "pass": true
+ }
+]

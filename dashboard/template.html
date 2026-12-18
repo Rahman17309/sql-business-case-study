@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HomeCo SQL console: 24 questions, one warehouse</title>
+<meta name="description" content="Pick one of HomeCo's 24 leadership questions and see the answer as a chart, as a table or as the DuckDB SQL that produced it. Every query is re-run before the page is written.">
+<style>
+/*__FONTS__*/
+:root{
+  --bg:#16161e; --panel:#1a1b26; --panel2:#1f2335; --line:#292e42; --fg:#c0caf5; --fg2:#a9b1d6; --dim:#565f89;
+  --kw:#7aa2f7; --str:#9ece6a; --num:#ff9e64; --fn:#bb9af7; --type:#2ac3de; --warn:#f7768e; --sel:#283457;
+  --mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace; --sans:'Manrope',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+body{min-height:100vh;display:flex;flex-direction:column}
+a{color:var(--type)}
+button{font:inherit;color:inherit}
+.bar{display:flex;align-items:center;gap:14px;padding:9px 18px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:12.5px;color:var(--dim);background:var(--panel)}
+.bar .dots{display:flex;gap:6px}.bar .dots i{width:10px;height:10px;border-radius:50%;background:var(--line);display:block}
+.bar .path b{color:var(--fg2);font-weight:400}
+.bar .stat{margin-left:auto;white-space:nowrap}
+.bar .stat .ok{color:var(--str)}
+.intro{padding:26px 22px 18px;border-bottom:1px solid var(--line);max-width:1180px}
+.intro h1{font-weight:800;font-size:clamp(22px,3.1vw,34px);line-height:1.15;letter-spacing:-.02em;margin:0 0 10px;color:#e2e6ff}
+.intro p{margin:0;color:var(--fg2);font-size:15px;line-height:1.55;max-width:820px}
+.intro code{font-family:var(--mono);font-size:13px;color:var(--str)}
+.main{display:grid;grid-template-columns:300px minmax(0,1fr);flex:1;min-height:0}
+nav{border-right:1px solid var(--line);background:var(--panel);padding:12px 0 30px;overflow:auto;max-height:calc(100vh - 40px);position:sticky;top:0}
+.filter{margin:0 12px 10px;display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-family:var(--mono);font-size:12.5px}
+.filter span{color:var(--fn)}
+.filter input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--fg);font:inherit}
+.filter kbd{color:var(--dim);font:inherit;border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.sec{padding:12px 18px 4px;font-size:12.5px;color:var(--dim);font-weight:500}
+.sec em{font-style:normal;font-family:var(--mono);color:var(--kw);margin-right:6px}
+.q{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;background:none;border:0;padding:6px 18px;cursor:pointer;font-size:14px;color:var(--fg2);line-height:1.35}
+.q .id{font-family:var(--mono);font-size:12px;color:var(--dim);flex:none}
+.q:hover{background:var(--panel2);color:var(--fg)}
+.q[aria-current="true"]{background:var(--sel);color:#fff}
+.q[aria-current="true"] .id{color:var(--num)}
+.q.hide{display:none}
+.picker{display:none}
+section.ans{min-width:0;padding:0 0 40px}
+.tabs{display:flex;align-items:stretch;border-bottom:1px solid var(--line);background:var(--panel);font-family:var(--mono);font-size:12.5px;overflow:hidden}
+.tabs .file{padding:10px 16px;background:var(--bg);border-right:1px solid var(--line);color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tabs .file i{font-style:normal;color:var(--num);margin-right:8px}
+.tabs .nav{margin-left:auto;display:flex}
+.tabs .nav button{background:none;border:0;border-left:1px solid var(--line);padding:0 14px;cursor:pointer;color:var(--dim)}
+.tabs .nav button:hover{color:var(--fg)}
+.head{padding:22px 26px 6px;max-width:980px}
+.head .ask{font-size:14px;color:var(--dim);margin:0 0 8px;line-height:1.45}
+.head h2{font-size:clamp(20px,2.4vw,27px);line-height:1.22;font-weight:700;letter-spacing:-.015em;margin:0 0 10px;color:#e8ebff}
+.head p{margin:0;color:var(--fg2);font-size:15px;line-height:1.55}
+.views{display:flex;gap:4px;margin:18px 26px 0;padding:3px;background:var(--panel);border:1px solid var(--line);border-radius:8px;width:max-content;max-width:calc(100% - 52px)}
+.views button{border:0;background:none;padding:6px 14px;border-radius:6px;cursor:pointer;font-size:13.5px;color:var(--fg2);font-weight:500}
+.views button kbd{font-family:var(--mono);font-size:11px;color:var(--dim);margin-left:6px}
+.views button[aria-pressed="true"]{background:var(--sel);color:#fff}
+.views button[aria-pressed="true"] kbd{color:var(--fn)}
+.panel{margin:14px 26px 0;border:1px solid var(--line);border-radius:8px;background:var(--panel);min-height:240px;position:relative}
+#chart{padding:16px 16px 10px}
+#chart svg{display:block;max-width:100%}
+#table{overflow:auto;max-height:560px}
+table{border-collapse:collapse;font-family:var(--mono);font-size:12.5px;width:max-content;min-width:100%}
+th,td{padding:6px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{position:sticky;top:0;background:var(--panel2);color:var(--kw);font-weight:600;text-align:left;cursor:pointer;user-select:none}
+th.n,td.n{text-align:right}
+th[data-dir="asc"]::after{content:" ↑";color:var(--num)}th[data-dir="desc"]::after{content:" ↓";color:var(--num)}
+td{color:var(--fg2)} td.n{color:var(--num)} td.null{color:var(--dim)} td.s{color:var(--str)}
+tr:hover td{background:#202437}
+#sql{position:relative}
+#sql pre{font-variant-ligatures:none;margin:0;padding:14px 0;overflow:auto;max-height:620px;font-family:var(--mono);font-size:12.8px;line-height:1.6;counter-reset:ln;tab-size:4}
+#sql .l{display:block;padding:0 18px 0 0;white-space:pre}
+#sql .l::before{counter-increment:ln;content:counter(ln);display:inline-block;width:44px;padding-right:14px;text-align:right;color:#3b4261;user-select:none}
+.t-c{color:var(--dim);font-style:italic}.t-k{color:var(--kw)}.t-s{color:var(--str)}.t-n{color:var(--num)}.t-f{color:var(--fn)}
+.copy{position:absolute;right:10px;top:10px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;color:var(--fg2);z-index:2}
+.meta{margin:14px 26px 0;font-family:var(--mono);font-size:12.5px;line-height:1.6;color:var(--dim)}
+.meta div{padding-left:2ch;text-indent:-2ch}
+.meta b{font-weight:400;color:var(--fn)}
+.console{margin:14px 26px 0;border:1px solid var(--line);border-radius:8px;background:#13131a;font-family:var(--mono);font-size:12.5px;line-height:1.7;padding:10px 14px;color:var(--fg2)}
+.console .p{color:var(--fn)}
+.console .ok{color:var(--str)} .console .bad{color:var(--warn)}
+.console .row{padding-left:2ch;text-indent:-2ch}
+[hidden]{display:none!important}
+footer{padding:16px 22px;border-top:1px solid var(--line);font-size:12.5px;color:var(--dim);font-family:var(--mono)}
+@media (max-width:820px){
+  .main{grid-template-columns:minmax(0,1fr)}
+  nav{display:none}
+  .picker{display:block;margin:14px 16px 0}
+  .picker select{width:100%;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:10px;font:500 14px var(--sans)}
+  .intro{padding:20px 16px 14px}
+  .head{padding:18px 16px 4px}
+  .views,.panel,.meta,.console{margin-left:16px;margin-right:16px}
+  .views{max-width:calc(100% - 32px)}
+  .views button{padding:6px 10px}
+  .views button kbd{display:none}
+  .bar .path{display:none}
+  .bar{padding:9px 16px}
+  .bar .stat{white-space:normal;text-align:right;font-size:11.5px}
+  .tabs .nav{display:none}
+  #chart{padding:12px 8px 8px}
+}
+</style>
+</head>
+<body>
+<div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="path">homeco / <b>warehouse.duckdb</b></span><span class="stat" id="stat"></span></div>
+<div class="intro">
+  <h1 id="h1"></h1>
+  <p id="lede"></p>
+</div>
+<div class="main">
+  <nav aria-label="Questions">
+    <label class="filter"><span>&gt;</span><input id="filter" placeholder="filter questions" aria-label="Filter questions" autocomplete="off"><kbd>/</kbd></label>
+    <div id="list"></div>
+  </nav>
+  <section class="ans" aria-live="polite">
+    <div class="picker"><select id="picker" aria-label="Question"></select></div>
+    <div class="tabs"><span class="file" id="file"></span><span class="nav"><button id="prev" title="Previous question (k)">↑ prev</button><button id="next" title="Next question (j)">↓ next</button></span></div>
+    <div class="head">
+      <p class="ask" id="ask"></p>
+      <h2 id="headline"></h2>
+      <p id="detail"></p>
+    </div>
+    <div class="views" role="group" aria-label="View">
+      <button data-v="chart" aria-pressed="true">Chart<kbd>c</kbd></button>
+      <button data-v="table" aria-pressed="false">Table<kbd>t</kbd></button>
+      <button data-v="sql" aria-pressed="false">SQL<kbd>s</kbd></button>
+    </div>
+    <div class="panel">
+      <div id="chart"></div>
+      <div id="table" hidden></div>
+      <div id="sql" hidden><button class="copy" id="copy">copy</button><pre id="code"></pre></div>
+    </div>
+    <div class="meta" id="meta"></div>
+    <div class="console" id="console"></div>
+  </section>
+</div>
+<footer>Fictional retailer, generated data (seed 2026). Built by <code>src/dashboard.py</code> from <code>data/answers/</code> and <code>sql/</code>; the build stops if any query output differs from its published answer.</footer>
+<script>/*__VEGA__*/</script>
+<script>/*__VEGALITE__*/</script>
+<script>
+const D = /*__DATA__*/null;
+const Q = D.questions, C = D.colors;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let cur = 0, view = "chart", sortState = {col: null, dir: null};
+
+// ---------- header
+$("stat").innerHTML = `${D.build.queries} queries re-run in ${Math.round(D.build.total_ms)} ms · <span class="ok">${D.build.checks} checks pass</span>`;
+$("h1").textContent = `Realised sales reached Rs ${D.build.realised_fy26_cr} crore in FY26. These are the 24 questions leadership asked about it, each answered by one SQL file.`;
+$("lede").innerHTML = `Pick a question to see the finding, then switch between the chart, the answer table and the query that produced it. Every query was executed again against the warehouse before this page was written, and its output had to match <code>data/answers/</code> byte for byte.`;
+
+// ---------- question list
+const list = $("list"), picker = $("picker");
+let html = "", opts = "";
+for (const [k, name] of Object.entries(D.sections)) {
+  html += `<div class="sec" data-sec="${k}"><em>${k}</em>${esc(name)}</div>`;
+  opts += `<optgroup label="${k}. ${esc(name)}">`;
+  Q.forEach((q, i) => { if (q.section === k) {
+    html += `<button class="q" data-i="${i}" aria-current="false"><span class="id">${q.id}</span><span>${esc(q.short)}</span></button>`;
+    opts += `<option value="${i}">${q.id} ${esc(q.short)}</option>`;
+  }});
+  opts += `</optgroup>`;
+}
+list.innerHTML = html; picker.innerHTML = opts;
+list.addEventListener("click", e => { const b = e.target.closest(".q"); if (b) select(+b.dataset.i); });
+picker.addEventListener("change", () => select(+picker.value));
+$("filter").addEventListener("input", e => {
+  const t = e.target.value.trim().toLowerCase();
+  list.querySelectorAll(".q").forEach(b => {
+    const q = Q[+b.dataset.i];
+    const hay = (q.id + " " + q.short + " " + q.title + " " + q.techniques + " " + q.sql).toLowerCase();
+    b.classList.toggle("hide", t && !hay.includes(t));
+  });
+  list.querySelectorAll(".sec").forEach(s => {
+    const any = [...list.querySelectorAll(".q")].some(b => Q[+b.dataset.i].section === s.dataset.sec && !b.classList.contains("hide"));
+    s.style.display = any ? "" : "none";
+  });
+});
+
+// ---------- views
+document.querySelectorAll(".views button").forEach(b => b.addEventListener("click", () => setView(b.dataset.v)));
+function setView(v) {
+  view = v;
+  document.querySelectorAll(".views button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
+  for (const k of ["chart", "table", "sql"]) $(k).hidden = k !== v;
+  render(); writeHash();
+}
+function writeHash() { const h = `#${Q[cur].id.toLowerCase()}/${view}`; if (location.hash !== h) history.replaceState(null, "", h); }
+
+function select(i) {
+  cur = (i + Q.length) % Q.length; sortState = {col: null, dir: null};
+  const q = Q[cur];
+  list.querySelectorAll(".q").forEach(b => b.setAttribute("aria-current", String(+b.dataset.i === cur)));
+  const active = list.querySelector(`.q[data-i="${cur}"]`);
+  const nav = document.querySelector("nav");
+  if (active && nav.offsetParent) {   // keep the selected question visible in the list without scrolling the page
+    const top = active.offsetTop - nav.offsetTop, bottom = top + active.offsetHeight;
+    if (top < nav.scrollTop) nav.scrollTop = top - 40; else if (bottom > nav.scrollTop + nav.clientHeight) nav.scrollTop = bottom - nav.clientHeight + 40;
+  }
+  picker.value = String(cur);
+  $("file").innerHTML = `<i>${q.id}</i>${esc(q.file)}`;
+  $("ask").textContent = q.title;
+  $("headline").textContent = q.headline;
+  $("detail").textContent = q.detail;
+  const m = [["grain", q.grain], ["techniques", q.techniques], ["tie-out", q.tieout]].filter(x => x[1]);
+  $("meta").innerHTML = m.map(([k, v]) => `<div>-- <b>${k}</b>: ${esc(v)}</div>`).join("");
+  let c = `<div class="row"><span class="p">duckdb&gt;</span> .read ${esc(q.file)}</div>`;
+  c += `<div class="row"><span class="ok">✓</span> ${q.rows.length} rows in ${q.ms.toFixed(1)} ms · output identical to data/answers/${q.id.toLowerCase()}.csv</div>`;
+  for (const k of q.checks) c += `<div class="row"><span class="${k.pass ? "ok" : "bad"}">${k.pass ? "✓" : "✗"}</span> ${esc(k.check)}</div>`;
+  $("console").innerHTML = c;
+  render(); writeHash();
+}
+$("prev").addEventListener("click", () => select(cur - 1));
+$("next").addEventListener("click", () => select(cur + 1));
+
+function render() {
+  const q = Q[cur];
+  if (view === "chart") drawChart(q);
+  if (view === "table") drawTable(q);
+  if (view === "sql") drawSQL(q);
+}
+
+// ---------- chart (Vega-Lite compiled in the page, rendered as SVG)
+const theme = {
+  background: null, font: "Manrope", padding: {left: 8, right: 8, top: 4, bottom: 4},
+  view: {stroke: null},
+  axis: {labelColor: C.fg, titleColor: "#7f88b5", gridColor: "#262b40", domainColor: "#3b4261", tickColor: "#3b4261",
+         labelFont: "JetBrains Mono", labelFontSize: 11, titleFont: "Manrope", titleFontSize: 12, titleFontWeight: 500, labelLimit: 190},
+  legend: {labelColor: C.fg, titleColor: "#7f88b5", labelFont: "Manrope", labelFontSize: 12, titleFontWeight: 500, symbolType: "circle"},
+  header: {labelColor: C.fg, labelFont: "Manrope", labelFontSize: 12.5, labelFontWeight: 600},
+  text: {color: C.fg, font: "JetBrains Mono", fontSize: 11},
+  bar: {color: C.kw}, line: {color: C.kw}, point: {color: C.kw}, rule: {color: C.dim}
+};
+let vgView = null;
+function drawChart(q) {
+  const el = $("chart");
+  if (vgView) { vgView.finalize(); vgView = null; }
+  el.innerHTML = "";
+  const w = Math.max(240, el.clientWidth - 32);
+  const spec = JSON.parse(JSON.stringify(q.spec));
+  spec.$schema = "https://vega.github.io/schema/vega-lite/v5.json";
+  spec.config = theme;
+  if (spec.facet) { spec.spec.width = Math.max(160, w - 150); }
+  else { spec.width = w; spec.autosize = {type: "fit-x", contains: "padding"}; if (!spec.height) spec.height = Math.min(340, Math.max(220, w * 0.45)); }
+  const compiled = vegaLite.compile(spec).spec;
+  vgView = new vega.View(vega.parse(compiled), {renderer: "svg", container: el, hover: true});
+  vgView.runAsync().then(() => { el.dataset.rendered = q.id; });
+}
+let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (view === "chart") drawChart(Q[cur]); }, 150); });
+
+// ---------- table
+const nf = new Intl.NumberFormat("en-IN", {maximumFractionDigits: 2});
+function drawTable(q) {
+  const cols = q.columns;
+  const isNum = cols.map((_, j) => q.rows.every(r => r[j] === null || typeof r[j] === "number"));
+  let rows = q.rows.slice();
+  if (sortState.col !== null) {
+    const j = sortState.col, s = sortState.dir === "asc" ? 1 : -1;
+    rows.sort((a, b) => (a[j] === null) - (b[j] === null) || (a[j] < b[j] ? -s : a[j] > b[j] ? s : 0));
+  }
+  let h = "<table><thead><tr>" + cols.map((c, j) =>
+    `<th class="${isNum[j] ? "n" : ""}" data-j="${j}" ${sortState.col === j ? `data-dir="${sortState.dir}"` : ""}>${esc(c)}</th>`).join("") + "</tr></thead><tbody>";
+  for (const r of rows) h += "<tr>" + r.map((v, j) => v === null ? `<td class="null${isNum[j] ? " n" : ""}">null</td>`
+      : isNum[j] ? `<td class="n">${nf.format(v)}</td>` : `<td class="s">${esc(v)}</td>`).join("") + "</tr>";
+  $("table").innerHTML = h + "</tbody></table>";
+  $("table").querySelectorAll("th").forEach(th => th.addEventListener("click", () => {
+    const j = +th.dataset.j;
+    sortState = {col: j, dir: sortState.col === j && sortState.dir === "desc" ? "asc" : "desc"};
+    drawTable(q);
+  }));
+}
+
+// ---------- SQL with a small highlighter
+const KW = new Set(("select from where group by order having with as join left right inner full outer cross on using and or not " +
+  "in is null case when then else end over partition rows range between preceding following current row unbounded distinct " +
+  "union all except intersect limit asof filter qualify window desc asc interval date timestamp true false cast exists like " +
+  "grouping sets rollup cube lateral values nulls first last recursive any").split(" "));
+const FN = new Set(("sum count avg min max lag lead rank dense_rank row_number ntile percent_rank cume_dist first_value last_value " +
+  "round coalesce nullif greatest least date_trunc date_diff datediff strftime arg_max arg_min quantile_cont median abs ln exp " +
+  "extract epoch list string_agg any_value bool_or bool_and stddev_samp unnest generate_series range year month day dayofweek " +
+  "isodow floor ceil try_cast concat regexp_matches lower upper trim make_date last_day").split(" "));
+function hl(line) {
+  let out = "", m; const re = /(--.*$)|('(?:[^']|'')*')|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][A-Za-z0-9_]*)|(\s+|[^\sA-Za-z0-9_']+)/g;
+  while ((m = re.exec(line))) {
+    if (m[1]) out += `<span class="t-c">${esc(m[1])}</span>`;
+    else if (m[2]) out += `<span class="t-s">${esc(m[2])}</span>`;
+    else if (m[3]) out += `<span class="t-n">${m[3]}</span>`;
+    else if (m[4]) { const w = m[4].toLowerCase(), nxt = line.slice(re.lastIndex).trimStart()[0];
+      out += KW.has(w) ? `<span class="t-k">${m[4]}</span>` : (FN.has(w) && nxt === "(") ? `<span class="t-f">${m[4]}</span>` : esc(m[4]); }
+    else out += esc(m[5]);
+  }
+  return out;
+}
+function drawSQL(q) { $("code").innerHTML = q.sql.replace(/\n$/, "").split("\n").map(l => `<span class="l">${hl(l) || " "}</span>`).join(""); }
+$("copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(Q[cur].sql); $("copy").textContent = "copied"; }
+  catch (e) { $("copy").textContent = "select and copy"; }
+  setTimeout(() => $("copy").textContent = "copy", 1400);
+});
+
+// ---------- keyboard
+document.addEventListener("keydown", e => {
+  const typing = e.target.matches("input, select, textarea");
+  if (e.key === "/" && !typing) { e.preventDefault(); $("filter").focus(); return; }
+  if (e.key === "Escape" && typing) { e.target.blur(); return; }
+  if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "j" || e.key === "ArrowDown") { e.preventDefault(); select(cur + 1); }
+  else if (e.key === "k" || e.key === "ArrowUp") { e.preventDefault(); select(cur - 1); }
+  else if (e.key === "c") setView("chart"); else if (e.key === "t") setView("table"); else if (e.key === "s") setView("sql");
+});
+
+// ---------- start from the URL (#q16/sql) or Q01
+function fromHash() {
+  const m = /^#q(\d{2})(?:\/(chart|table|sql))?$/.exec(location.hash);
+  const i = m ? Q.findIndex(q => q.id === "Q" + m[1]) : 0;
+  view = (m && m[2]) || view;
+  document.querySelectorAll(".views button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === view)));
+  for (const k of ["chart", "table", "sql"]) $(k).hidden = k !== view;
+  select(i < 0 ? 0 : i);
+}
+window.addEventListener("hashchange", fromHash);
+// measure axis labels with the real fonts, not the fallback, so nothing is clipped
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(fromHash, fromHash);
+window.__console = {select, setView, count: Q.length};
+</script>
+</body>
+</html>
