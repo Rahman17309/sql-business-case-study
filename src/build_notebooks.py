@@ -1250,8 +1250,241 @@ display(Image(filename=str(ROOT / "images/05_console_mobile.png"), width=300))""
 - **One file:** fonts and libraries are inlined, so the page makes no external requests."""),
 ]
 
+SETUP06 = """\
+from pathlib import Path
+import json, sys
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import matplotlib.ticker as mtick
+ROOT = Path.cwd().parent if Path.cwd().name == "notebooks" else Path.cwd()
+sys.path.insert(0, str(ROOT / "src"))
+import impact
+IMG = ROOT / "images"
+pd.set_option("display.width", 170, "display.max_colwidth", 80, "display.max_columns", 20)
+plt.rcParams.update({"figure.dpi": 110, "savefig.dpi": 150, "axes.spines.top": False, "axes.spines.right": False,
+                     "axes.grid": True, "grid.alpha": .25, "font.size": 10, "svg.hashsalt": "sqlcase"})
+INK, ACCENT, GOOD, BAD, MUTED = "#111827", "#7c3aed", "#059669", "#dc2626", "#9ca3af"
+lakh = lambda x: f"Rs {x / 1e5:,.2f} lakh"
+r = impact.run()
+L = r["levers"]
+ok = sum(c["pass"] for c in r["checks"])
+print(f"impact tie-outs passing: {ok}/{len(r['checks'])}")
+for c in r["checks"]:
+    print(("  PASS " if c["pass"] else "  FAIL ") + c["check"])"""
+
+NB06 = [
+    ("md", """\\
+# 06 · What the answers are worth: rupee impact and what to do first
+
+The 24 answers say what happened. This notebook puts a rupee figure on the ones leadership can act on, so they can be ranked.
+Each lever is sized as a **range**, and the range says where it comes from:
+- **measured** uncertainty: the 95% intervals from Day 4 (Gold, price elasticity) or computed here (late delivery, GST by brand type);
+- **assumptions** the data cannot supply (what an undelivered parcel costs in courier fees, how many COD shoppers switch to prepaid,
+  the cost of capital). They are listed in `src/impact.py` (`ASSUMPTIONS`) and shown below with the range used.
+
+All money is ex-GST gross margin (sales less unit cost). Inputs come from the SQL files in `sql/impact/` (I1-I8), and each input is
+tied back to a published answer before anything is sized."""),
+    ("code", SETUP06),
+    ("code", """\\
+pd.DataFrame([{"assumption": k, "low": v["low"], "base": v["base"], "high": v["high"], "why": v["why"]}
+              for k, v in impact.ASSUMPTIONS.items()])"""),
+    ("md", """\\
+## The levers side by side
+
+Two kinds of number sit in this table and they should not be added together: **realised** amounts (what the price increases and the
+GST decision have already earned) and **annual** amounts for actions not yet taken. The chart keeps them apart."""),
+    ("code", """\\
+t = r["summary"]
+print(t[["lever", "kind", "low_lakh", "base_lakh", "high_lakh", "range_from"]].to_string(index=False))"""),
+    ("code", """\\
+t2 = t.iloc[::-1].reset_index(drop=True)
+fig, ax = plt.subplots(figsize=(10, 4.6))
+for i, row in t2.iterrows():
+    col = GOOD if row.base_lakh > 0 else (BAD if row.base_lakh < 0 else MUTED)
+    ax.plot([row.low_lakh, row.high_lakh], [i, i], color=col, lw=6, alpha=.35, solid_capstyle="butt")
+    ax.plot(row.base_lakh, i, "o", color=col, ms=7)
+    ax.text(max(row.high_lakh, row.low_lakh, 0) + 2, i, f"{row.base_lakh:,.1f}", va="center", fontsize=9, color=INK)
+ax.set_yticks(range(len(t2)), [f"{l}  [{k}]" for l, k in zip(t2.lever, t2.kind)], fontsize=8.5)
+ax.axvline(0, color=INK, lw=.8)
+ax.set_xlabel("Gross margin, Rs lakh (dot = base case, bar = low to high)")
+ax.set_title("Pricing has earned far more than any operational fix is worth", loc="left", fontsize=11)
+ax.set_xlim(-15, 130)
+fig.tight_layout(); fig.savefig(IMG / "06_impact_ranges.png", bbox_inches="tight"); plt.show()"""),
+    ("md", """\\
+## 1. List-price increases: the largest number, and how sure it is
+
+Day 4 found that units did not move after a list-price increase (elasticity about 0, 95% CI -0.42 to +0.70), but with a limit: the
+data could only detect an elasticity beyond about -0.80. The question here is whether the increases paid **even if** shoppers did react
+by an amount the data could have missed."""),
+    ("code", """\\
+P = L["price"]
+print(f"increases: {P['increases']} on {P['skus']} SKUs, average {P['avg_increase_pct']:.1f}%; units sold at the new prices: {P['units_at_new_price']:,.0f}")
+print(f"extra margin if units did not react: {lakh(P['extra_margin_no_response'])}")
+print(f"at the Day 4 elasticity interval: {lakh(P['cases']['low'])} (e = {P['elasticity_ci95'][0]:.2f}) to {lakh(P['cases']['high'])} (e = {P['elasticity_ci95'][1]:.2f})")
+print(f"at the smallest elasticity the data could detect (e = {P['mde_elasticity']:.2f}): {lakh(P['net_at_mde_elasticity'])}")
+print(f"at e = -1.0: {lakh(P['net_at_minus_1'])}")
+print(f"break-even: the increases pay unless they cost {P['breakeven_unit_loss_pct']:.1f}% of units, an elasticity of {P['breakeven_elasticity']:.2f} at the average increase")"""),
+    ("code", """\\
+ev = r["i6"]
+es = np.linspace(-2.6, 0.8, 69)
+net = [impact.net_margin_at(e, ev) / 1e5 for e in es]
+fig, ax = plt.subplots(figsize=(9, 4))
+lo, hi = P["elasticity_ci95"]
+ax.axvspan(lo, hi, color=ACCENT, alpha=.12)
+ax.text((lo + hi) / 2, max(net) * .96, "Day 4 95% interval", ha="center", fontsize=9, color=ACCENT)
+ax.plot(es, net, color=INK, lw=2)
+ax.axhline(0, color=INK, lw=.8)
+ax.axvline(P["breakeven_elasticity"], color=BAD, ls="--", lw=1)
+ax.text(P["breakeven_elasticity"] + .04, max(net) * .55, f"break-even\\ne = {P['breakeven_elasticity']:.2f}", color=BAD, fontsize=9)
+ax.axvline(P["mde_elasticity"], color=MUTED, ls=":", lw=1)
+ax.text(P["mde_elasticity"] + .04, max(net) * .2, f"smallest effect\\nthe data could see\\ne = {P['mde_elasticity']:.2f}", color="#4b5563", fontsize=8.5)
+ax.set_xlabel("Price elasticity of units (Q17 definition)"); ax.set_ylabel("Extra margin, Rs lakh")
+ax.set_title(f"The {P['increases']} increases paid unless units fell {P['breakeven_unit_loss_pct']:.0f}%; the data rule out anything near that", loc="left", fontsize=11)
+fig.tight_layout(); fig.savefig(IMG / "06_price_increase_net.png", bbox_inches="tight"); plt.show()"""),
+    ("md", """\\
+## 2. The GST cut: what was kept, and did keeping it cost volume?
+
+A full pass-through leaves the ex-GST price unchanged. National brands' ex-GST prices rose on 22 Sep 2025, so part of the cut stayed
+with HomeCo. Unit cost does not change in the product master, so all of it shows up as gross margin; if suppliers raised their prices
+at the same time, part of it sits with them instead. The second question is whether the private label, which passed on almost all
+of the cut, gained more units than national brands: the Q16 difference-in-differences is re-run for each brand type, net of the
+same placebo year, with the same week-block bootstrap."""),
+    ("code", """\\
+G = L["gst"]
+print(f"national brands kept {lakh(G['national_kept_rs'])} in {G['days']} days: Rs {G['national_kept_per_unit']:.2f} a unit "
+      f"(ex-GST price +{G['national_ex_gst_rise_pct']:.2f}%) on {G['national_units']:,.0f} units")
+print(f"private label kept Rs {G['private_kept_rs']:,.0f} (rounding of shelf prices)")
+for k, v in G["did"].items():
+    print(f"{k:22s} units vs control, net of placebo: {v['net_pct']:+.1f}%  95% CI [{v['ci95_pct'][0]:+.1f}%, {v['ci95_pct'][1]:+.1f}%]")
+print(f"private label minus national brands: {G['private_minus_national_pct']:+.1f}%  95% CI "
+      f"[{G['private_minus_national_ci95_pct'][0]:+.1f}%, {G['private_minus_national_ci95_pct'][1]:+.1f}%]")"""),
+    ("code", """\\
+fig, ax = plt.subplots(figsize=(8, 2.8))
+labels = list(G["did"].keys())
+for i, k in enumerate(labels):
+    v = G["did"][k]
+    ax.plot(v["ci95_pct"], [i, i], color=ACCENT if "private" in k else INK, lw=5, alpha=.35, solid_capstyle="butt")
+    ax.plot(v["net_pct"], i, "o", color=ACCENT if "private" in k else INK, ms=8)
+    ax.text(v["ci95_pct"][1] + .6, i, f"{v['net_pct']:+.1f}%", va="center", fontsize=9)
+ax.axvline(0, color=INK, lw=.8)
+ax.set_yticks(range(len(labels)), ["Private label (passed on 95%)", "National brands (passed on 55%)"])
+ax.xaxis.set_major_formatter(mtick.PercentFormatter(decimals=0))
+ax.set_xlabel("Units vs 18% categories, net of the FY25 placebo year (95% interval)")
+ax.set_title("Passing on more of the cut did not buy measurably more volume", loc="left", fontsize=11)
+ax.set_ylim(-.6, 1.6)
+fig.tight_layout(); fig.savefig(IMG / "06_gst_by_brand_type.png", bbox_inches="tight"); plt.show()"""),
+    ("md", """\\
+## 3. Closing JAI01: what stayed and what went
+
+Jaipur's only store closed on 31 Dec 2025. Identified customers can be followed to the app and website through the SCD2 city;
+walk-in guests cannot. Jaipur customers' sales in Jan-Mar 2026 are compared with Jan-Mar 2025 and with the same change in cities
+whose stores did not change. To judge whether Jaipur's gap is unusual, every other city gets the same comparison (I8)."""),
+    ("code", """\\
+J = L["jaipur"]
+print(f"Jaipur customers, Jan-Mar 2026 vs 2025: {J['jaipur_growth_pct']:+.1f}%; comparison cities {J['comparison_growth_pct']:+.1f}%; "
+      f"relative {J['relative_pct']:+.1f}% (Jaipur kept {100 * J['retained_share']:.0f}% of the expected sales)")
+print(f"store share of Jaipur customers' sales in 2025: {J['jai01_store_share_2025']:.1f}%")
+print(f"gaps in cities with no change: stable store cities {J['placebo_stable_range_pct'][0]:+.1f}% to {J['placebo_stable_range_pct'][1]:+.1f}%, "
+      f"no-store cities {J['placebo_nostore_range_pct'][0]:+.1f}% to {J['placebo_nostore_range_pct'][1]:+.1f}%; "
+      f"{J['cities_below_jaipur']} of {J['cities_compared']} are below Jaipur")
+print(f"walk-in guests at JAI01 in 2025: {lakh(J['guest_sales_2025'])} sales, {lakh(J['guest_margin_2025'])} margin (no way to follow them)")
+print(f"customer shortfall at the measured gap: {lakh(J['customer_shortfall_sales'])} sales, {lakh(J['customer_shortfall_margin'])} margin a year")
+print(f"margin no longer earned: {lakh(-J['cases']['low'])} (guests only) to {lakh(-J['cases']['high'])} (guests + the full gap)")"""),
+    ("code", """\\
+c8 = r["i8"][r["i8"].city_type.isin(["Stable store city", "No store", "Jaipur (store closed)"])].sort_values("gap_vs_other_stable_cities_pct")
+fig, ax = plt.subplots(figsize=(9, 5))
+colors = [BAD if c == "Jaipur" else (INK if t == "Stable store city" else MUTED) for c, t in zip(c8.city, c8.city_type)]
+ax.barh(c8.city, c8.gap_vs_other_stable_cities_pct, color=colors)
+for y, (v, c) in enumerate(zip(c8.gap_vs_other_stable_cities_pct, c8.city)):
+    ax.text(v + (1 if v >= 0 else -1), y, f"{v:+.1f}%", va="center", ha="left" if v >= 0 else "right", fontsize=8,
+            color=BAD if c == "Jaipur" else INK)
+ax.axvline(0, color=INK, lw=.8)
+ax.xaxis.set_major_formatter(mtick.PercentFormatter(decimals=0))
+ax.set_xlabel("Customer sales growth Jan-Mar 2026 vs 2025, relative to the stable store cities")
+ax.set_title("After its store closed, Jaipur grew least of the 19 cities (black: stable store cities, grey: no store)", loc="left", fontsize=10.5)
+ax.set_xlim(-30, 62)
+fig.tight_layout(); fig.savefig(IMG / "06_jaipur_vs_cities.png", bbox_inches="tight"); plt.show()"""),
+    ("md", """\\
+## 4. Cash on delivery: what an RTO costs and what a prepaid nudge is worth
+
+An RTO order costs courier fees both ways (an assumption, Rs 150-250) and the margin on the sale, unless the customer buys again.
+25% of RTO customers order again within 30 days, but so do about 22% of customers whose COD order arrived, so only the excess counts
+as a recovered sale. The nudge: an instant discount for choosing prepaid at checkout, paid only on orders that switch."""),
+    ("code", """\\
+C = L["cod"]
+print(f"FY26 COD: {C['fy26_cod_dispatched']:,} dispatched, {C['fy26_cod_rto']} RTO ({100 * C['rto_rate']:.2f}%), {lakh(C['rto_value_ex_gst'])} ex-GST, margin rate {100 * C['rto_margin_rate']:.1f}%")
+print(f"reorder within 30 days: {C['recovered_30d_pct']:.1f}% after an RTO vs {C['baseline_reorder_30d_pct']:.1f}% after a delivery -> {100 * C['excess_recovery']:.1f}% of RTO sales recovered")
+print(f"margin lost per RTO: Rs {C['margin_lost_per_rto']:,.0f}")
+pd.DataFrame(C["cases"]).T.round(1)"""),
+    ("code", """\\
+inc = np.arange(0, 161, 5)
+fig, ax = plt.subplots(figsize=(9, 3.8))
+for case, col, ls in (("low", MUTED, ":"), ("base", INK, "-"), ("high", ACCENT, "--")):
+    k = C["cases"][case]
+    net = (k["rto_avoided"] * k["cost_per_rto"] - k["converted_orders"] * inc) / 1e5
+    ax.plot(inc, net, color=col, ls=ls, lw=2, label=f"{case}: break-even Rs {k['breakeven_incentive_per_converted_order']:.0f}")
+ax.axhline(0, color=INK, lw=.8)
+ax.set_xlabel("Instant discount per order that switches to prepaid (Rs)"); ax.set_ylabel("Net margin a year, Rs lakh")
+ax.legend(frameon=False, fontsize=9)
+ax.set_title(f"RTOs cost {lakh(C['cases']['base']['annual_rto_cost'])} a year; a prepaid discount only pays below about Rs 60-130 an order", loc="left", fontsize=11)
+fig.tight_layout(); fig.savefig(IMG / "06_cod_prepaid_breakeven.png", bbox_inches="tight"); plt.show()"""),
+    ("md", """\\
+## 5. Gold: the most the tier can be worth
+
+Day 4 found no measurable effect of a Gold upgrade on spend. The upper end of the interval is the most Gold can be adding, so it sets
+a ceiling on what Gold benefits should cost per new member."""),
+    ("code", """\\
+Gd = L["gold"]
+print(f"new Gold members in FY26: {Gd['fy26_upgrades']:,}; average margin in the 180 days after upgrading: Rs {Gd['avg_margin_180d']:,.0f} "
+      f"(sales Rs {Gd['avg_realised_180d']:,.0f})")
+print(f"Gold effect: {Gd['effect_pct']:+.1f}% (95% CI {Gd['effect_ci95_pct'][0]:+.1f}% to {Gd['effect_ci95_pct'][1]:+.1f}%)")
+print(f"most Gold can add per new member in 180 days: Rs {Gd['max_value_per_member_rs']:,.0f} of margin (point estimate Rs {Gd['point_value_per_member_rs']:,.0f})")
+print(f"for the FY26 cohort: {lakh(Gd['cases']['low'])} to {lakh(Gd['cases']['high'])}")"""),
+    ("md", """\\
+## 6. Late deliveries: do they cost anything the data can see?
+
+Courier C is on time 44.5% of the time against about 71% for A and B (Q19). If late parcels were returned more often, or the customer
+came back less, moving C's volume would be worth money. Late and on-time orders are compared inside each region x courier cell,
+because lateness is not random."""),
+    ("code", """\\
+D = L["late"]
+for k, lab in (("return", "orders with a return"), ("reorder_180d", "customers reordering within 180 days")):
+    v = D[k]
+    print(f"late minus on time, {lab}: {v['gap_pts']:+.2f} points (95% CI {v['ci95_pts'][0]:+.2f} to {v['ci95_pts'][1]:+.2f}, p = {v['p_value']:.2f})")
+print(f"Courier C on time {100 * D['courier_c_on_time']:.1f}% vs A+B {100 * D['courier_ab_on_time']:.1f}%: "
+      f"moving C's volume avoids about {D['late_deliveries_avoided_per_year']:,.0f} late deliveries a year")
+print(f"ceiling on the customer-behaviour value, at the worst end of both intervals and a {100 * D['margin_rate']:.0f}% margin "
+      f"on an average order of Rs {D['avg_online_order_ex_gst']:,.0f}: {lakh(D['ceiling_margin_per_year'])} a year")
+r["i2"][r["i2"].region == "All"]"""),
+    ("md", """\\
+## 7. Cash outstanding
+
+Month-end receivables are mostly marketplace settlements in transit (Q23, Q24). Their cost is the interest on that cash."""),
+    ("code", """\\
+R = L["recv"]
+print(f"average outstanding at month-end: {lakh(R['avg_month_end_outstanding'])}; marketplace cash in transit on an average day: {lakh(R['avg_marketplace_in_transit'])}")
+print(f"carrying cost a year at 9-12%: {lakh(R['cases']['low'])} to {lakh(R['cases']['high'])}")
+print(f"value of settling one week faster (base cost of capital): {lakh(R['settle_one_week_faster'])} a year")"""),
+    ("md", """\\
+## What this says to leadership
+
+1. **Pricing is the lever.** The list-price increases earned more margin than every operational fix here is worth together, and they
+   pay at any elasticity the data allow. The next round should be run as a test (a random half of eligible SKUs, the rest held back)
+   so the elasticity is measured rather than bounded.
+2. **The GST decision needs an owner.** Keeping part of the cut on national brands earned margin and no measurable volume was lost,
+   but the interval is wide and pass-through has customer-trust and compliance angles that finance and legal should decide on, not analytics.
+3. **Cap what Gold costs.** Gold benefits should cost less than the ceiling above per new member until a test shows the tier changes behaviour.
+4. **Judge closures on guests as well as customers.** Walk-in guests cannot be followed, so a closure's loss is at least their margin.
+5. **Courier C and COD are service and cost questions, not revenue ones.** Neither late deliveries nor RTOs move customer behaviour enough
+   to matter in rupees; negotiate Courier C on price and SLA, and keep any prepaid discount below the break-even.
+
+The full recommendations, with owners and next steps, are in [`reports/recommendations.md`](../reports/recommendations.md)."""),
+]
+
 NOTEBOOKS = {"01_data_quality.ipynb": NB01, "02_warehouse_eda.ipynb": NB02, "03_sql_deep_dive.ipynb": NB03,
-             "04_validation_statistics.ipynb": NB04, "05_query_console.ipynb": NB05}
+             "04_validation_statistics.ipynb": NB04, "05_query_console.ipynb": NB05,
+             "06_impact.ipynb": NB06}
 
 
 def build(name: str, cells: list[tuple[str, str]]) -> None:
