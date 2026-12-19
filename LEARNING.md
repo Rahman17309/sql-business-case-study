@@ -366,3 +366,66 @@ is a data or query problem, and the tie-out checks tell me which layer.
 **Q: How did you choose what to colour red?**
 A: Red is reserved for the answer that is a problem: the single SKU carrying Home Decor, spend after a Gold upgrade, COD
 cancellations, RTO. Everything else uses neutral or categorical colours, so red means "look here" rather than decoration.
+
+## Day 6 (Sat 19 Dec 2026): what the answers are worth
+
+### What I did
+- Wrote eight impact queries in `sql/impact/` (I1–I8): the cost of a COD return-to-origin and whether the sale comes back, returns and
+  reorders after a late delivery by region × courier, the spend base of new Gold members, the GST cut each brand type kept, daily units
+  by brand type for a difference-in-differences, the margin from every list-price increase, the Jaipur store closure, and a placebo
+  check that gives every other city the same comparison as Jaipur.
+- Wrote `src/impact.py`: each lever sized as low / base / high, with the range coming either from a measured interval (Day 4, or
+  computed here) or from a named assumption with its range. 14 tie-outs to the published answers run first; the script stops if one fails.
+- Notebook 06 executed, five charts, and a recommendations report (`reports/recommendations.md`) with owners and next steps.
+- Fixed my own break-even: the first version solved a simpler model than the curve it was drawn on (−2.23 against a curve crossing at
+  −2.39). Both numbers now come from the same function.
+
+### Key concepts
+- **Realised vs annual.** Money already earned (the price increases, the GST margin) and money a year from an action not yet taken are
+  different kinds of number. Adding them into one "total opportunity" is a common way to overstate a report.
+- **Measured uncertainty vs assumptions.** An interval from the data and a range for a number the data do not contain (courier fees per
+  RTO) both widen the answer, but for different reasons, and the reader needs to know which is which to know what would narrow it.
+- **Baselines for "recovered".** 25.1% of RTO customers ordered again within 30 days, which sounds like a quarter of the sales come back.
+  But 21.6% of customers whose order arrived also ordered again. Only the excess (3.5%) is recovered.
+- **Comparing inside cells.** Late deliveries are not random: Courier C and the cities without a store are late more often. Comparing late
+  with on-time inside each region × courier cell and pooling the differences removes that mix before asking whether lateness matters.
+- **Using the interval, not the point.** When the effect is "not detected", the upper end of its interval is the most it can be worth.
+  For Gold that gives a cost cap per member (Rs 98), which is a usable decision even without a significant effect.
+- **Break-even instead of a forecast.** The elasticity of a price increase is uncertain, but the elasticity at which the increases
+  stop paying (−2.39) is far outside anything the data allow. A decision that holds across the whole interval does not need a precise estimate.
+- **A placebo for a one-off event.** One store closed, so there is no sample of closures. Running the same before/after comparison for
+  every city where nothing happened shows how big a gap appears by chance (−13.7% to +47.7%), and where Jaipur sits (lowest).
+- **Who you cannot follow.** Walk-in guests have no ID, so a closure's loss of guests is invisible in any customer-level analysis. The
+  store's own guest sales are the floor on what a closure costs.
+
+### Interview Q&A
+
+**Q: How do you size the impact of a recommendation when you do not have all the costs?**
+A: I split the number into what the data measure and what they do not. For COD returns-to-origin, the RTO rate, the value of the orders
+and their margin are measured; the courier fee per returned parcel is not, so it enters as a stated range (Rs 150–250). The report
+shows low, base and high cases and says which assumption drives the spread, so the person who knows the courier contract can tighten it.
+
+**Q: Your analysis found no effect of the Gold tier. So it is worth nothing?**
+A: Not detected is not zero. The 95% interval runs from −3.1% to +4.0% of spend, so Gold could be adding up to 4.0% of the margin a new
+member brings in six months, Rs 98. I would turn that into a rule (Gold benefits should cost less than Rs 98 per new member) and
+recommend a randomised test of one benefit if the business wants to know more.
+
+**Q: The price increases showed no volume loss. Would you recommend raising prices further?**
+A: Not on that alone. The data could only detect an elasticity beyond about −0.80, so a moderate reaction could have been missed. What I
+can say is that the increases already taken paid at any elasticity the data allow: they break even only at −2.39. For the next round I
+would raise a random half of the eligible SKUs and hold the rest back for 30 days, so the elasticity is measured, not bounded.
+
+**Q: A store closed and its city's customers kept buying online. Was the closure a success?**
+A: Two parts. Identified customers kept 82% of the sales they would have made, mostly through the app. Walk-in guests cannot be
+followed, and they bought Rs 14.42 lakh at that store in its last year. So the closure gave up Rs 5.4–9.1 lakh of margin a year. Whether
+that was right depends on the store's rent and staff costs, which are not in the data; that comparison is what I would ask finance for.
+
+**Q: How do you avoid overstating impact in a report to leadership?**
+A: Use the interval rather than the point, value only the excess over a baseline, keep realised and annual amounts apart, list the
+assumptions next to the numbers they drive, and tie every input back to an answer that has already been checked. Then rank by the
+base case and show the range, so a large but uncertain item is not mistaken for a sure one.
+
+**Q: Courier C is late a third more often. Why did you not recommend dropping it?**
+A: Because in this data late deliveries do not change returns or reorders: both gaps are within ±1.5 points and not significant, so
+even at the worst end the customer value of moving its volume is about Rs 0.33 lakh a year. That makes Courier C a rate and SLA
+question. If its rate is lower, keeping it is the cheaper choice; if A and B charge the same, move the volume for service reasons.
