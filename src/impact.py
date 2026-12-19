@@ -98,7 +98,7 @@ def pooled_gap(cells: pd.DataFrame, n_col: str, k_col: str) -> tuple[float, floa
     return 100 * float((w * t.d).sum()), 100 * float(np.sqrt((w ** 2 * t.v).sum()))
 
 
-def late_delivery(i2: pd.DataFrame) -> dict:
+def late_delivery(i2: pd.DataFrame, margin_rate: float) -> dict:
     cells = i2[(i2.region != "All") & (i2.courier != "All")]
     out = {}
     for name, n_col, k_col in (("return", "delivered_orders", "orders_with_return"),
@@ -120,7 +120,8 @@ def late_delivery(i2: pd.DataFrame) -> dict:
     worst_return_gain = max(0.0, out["return"]["ci95_pts"][1]) / 100
     out.update({"courier_c_delivered": int(c_n), "courier_c_on_time": c_on, "courier_ab_on_time": ab_on,
                 "late_deliveries_avoided_per_year": late_avoided_per_year, "avg_online_order_ex_gst": aov,
-                "ceiling_margin_per_year": late_avoided_per_year * (worst_reorder_loss + worst_return_gain) * aov * 0.36})
+                "ceiling_margin_per_year": late_avoided_per_year * (worst_reorder_loss + worst_return_gain) * aov * margin_rate,
+                "margin_rate": margin_rate})
     return out
 
 
@@ -172,12 +173,13 @@ def net_margin_at(e: float, ev: pd.DataFrame) -> float:
 def price_gain(i6: pd.DataFrame, st: dict) -> dict:
     p = st["price_increases"]
     lo, hi = p["elasticity_ci95"]
-    # Break-even: the uniform share of units L the increases could have lost before the extra margin is gone.
-    # Units without the increase would have been U / (1 - L), so net = sum(U dp_ex) - L / (1 - L) sum(U m_old) = 0.
+    # Break-even: the elasticity at which the lost units cancel the extra margin, on the same model as net_margin_at, and the
+    # share of units that elasticity would have cost. The search stays where 1 + e dp > 0 for every event.
+    from scipy.optimize import brentq
+    e_min = -0.999 / float(i6.price_change.max())
+    be = brentq(lambda e: net_margin_at(e, i6), e_min, 0.0)
     u = i6.realised_units_at_new_price
-    ratio = float((u * (i6.new_ex_gst - i6.old_ex_gst)).sum() / (u * (i6.old_ex_gst - i6.unit_cost)).sum())
-    be_loss = ratio / (1 + ratio)
-    be = -be_loss / i6.price_change.mean()            # the elasticity that loses that share at the average increase
+    be_loss = 1 - float(u.sum() / (u / (1 + be * i6.price_change)).sum())
     mde_e = -p["minimum_detectable_elasticity"]
     return {"increases": len(i6), "skus": int(i6.sku.nunique()), "avg_increase_pct": 100 * i6.price_change.mean(),
             "units_at_new_price": float(i6.realised_units_at_new_price.sum()),
@@ -311,7 +313,7 @@ def run(con=None) -> dict:
                                      ("i5", "i5_gst_volume_by_brand_type"), ("i6", "i6_price_increase_gain"),
                                      ("i7", "i7_jaipur_closure"), ("i8", "i8_city_growth_placebo"))}
     st = json.loads((VAL / "stats.json").read_text())
-    r["levers"] = {"cod": cod_rto(r["i1"]), "late": late_delivery(r["i2"]), "gold": gold(r["i3"], st),
+    r["levers"] = {"cod": cod_rto(r["i1"]), "late": late_delivery(r["i2"], r["i1"].query("fy == 'FY26' and pay_type == 'COD'").rto_margin_rate_pct.iloc[0] / 100), "gold": gold(r["i3"], st),
                    "gst": gst_kept(r["i4"], r["i5"]), "price": price_gain(r["i6"], st),
                    "recv": receivables(ans("q23"), ans("q24")), "jaipur": jaipur(r["i7"], r["i8"])}
     r["checks"] = tie_outs(con, r)
