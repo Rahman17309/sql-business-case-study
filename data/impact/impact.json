@@ -1,0 +1,291 @@
+{
+ "levers": {
+  "cod": {
+   "fy26_cod_dispatched": 4356,
+   "fy26_cod_rto": 443,
+   "rto_rate": 0.1016988062442608,
+   "rto_value_ex_gst": 1324169.0,
+   "rto_margin_rate": 0.36,
+   "recovered_30d_pct": 25.1,
+   "baseline_reorder_30d_pct": 21.6,
+   "excess_recovery": 0.035,
+   "margin_lost_per_rto": 1038.4115363431151,
+   "cases": {
+    "low": {
+     "cost_per_rto": 1188.4115363431151,
+     "annual_rto_cost": 526466.3106,
+     "converted_orders": 871.2,
+     "rto_avoided": 44.300000000000004,
+     "breakeven_incentive_per_converted_order": 60.43001728650138,
+     "net_annual_value_at_incentive": 9086.631060000007
+    },
+    "base": {
+     "cost_per_rto": 1238.4115363431151,
+     "annual_rto_cost": 548616.3106,
+     "converted_orders": 1306.8,
+     "rto_avoided": 99.67500000000001,
+     "breakeven_incentive_per_converted_order": 94.45873116391185,
+     "net_annual_value_at_incentive": 58098.66988500001
+    },
+    "high": {
+     "cost_per_rto": 1288.4115363431151,
+     "annual_rto_cost": 570766.3106,
+     "converted_orders": 1742.4,
+     "rto_avoided": 177.20000000000002,
+     "breakeven_incentive_per_converted_order": 131.02991519742883,
+     "net_annual_value_at_incentive": 141186.52424000003
+    }
+   }
+  },
+  "late": {
+   "return": {
+    "gap_pts": 0.1175912788984469,
+    "se_pts": 0.22452546784195632,
+    "ci95_pts": [
+     -0.3224786380717875,
+     0.5576611958686812
+    ],
+    "p_value": 0.6004646251306405
+   },
+   "reorder_180d": {
+    "gap_pts": -0.3522992312359308,
+    "se_pts": 0.5602671221302831,
+    "ci95_pts": [
+     -1.4504227906112857,
+     0.7458243281394241
+    ],
+    "p_value": 0.5294761845647218
+   },
+   "courier_c_delivered": 11790,
+   "courier_c_on_time": 0.4453774385072095,
+   "courier_ab_on_time": 0.7067236491346846,
+   "late_deliveries_avoided_per_year": 1540.6359116489652,
+   "avg_online_order_ex_gst": 2987.2256332972092,
+   "ceiling_margin_per_year": 33269.9706549356
+  },
+  "gold": {
+   "fy26_upgrades": 2847,
+   "avg_margin_180d": 2434.0,
+   "avg_realised_180d": 6726.0,
+   "effect_pct": 0.448933215723768,
+   "effect_ci95_pct": [
+    -3.070691917998425,
+    4.010186652274439
+   ],
+   "max_value_per_member_rs": 97.60794311635983,
+   "point_value_per_member_rs": 10.927034470716512,
+   "cases": {
+    "low": -212786.6057357805,
+    "base": 31109.26713812991,
+    "high": 277889.8140522765
+   }
+  },
+  "gst": {
+   "national_kept_rs": 1277183.0,
+   "national_units": 35599.0,
+   "national_kept_per_unit": 46.37,
+   "national_ex_gst_rise_pct": 3.0,
+   "private_kept_rs": 641.0,
+   "days": 191,
+   "did": {
+    "Cut: private label": {
+     "net_pct": 9.887554135386578,
+     "ci95_pct": [
+      -0.1190979639622225,
+      21.355959800711254
+     ]
+    },
+    "Cut: national brands": {
+     "net_pct": 13.572127054979166,
+     "ci95_pct": [
+      3.824650545889896,
+      24.462385028622347
+     ]
+    }
+   },
+   "private_minus_national_pct": -3.244258089671004,
+   "private_minus_national_ci95_pct": [
+    -13.423684981314684,
+    7.653755108512241
+   ]
+  },
+  "price": {
+   "increases": 400,
+   "skus": 323,
+   "avg_increase_pct": 8.6257,
+   "units_at_new_price": 74943.0,
+   "extra_margin_no_response": 9571687.31,
+   "elasticity": -0.004004757522325209,
+   "elasticity_ci95": [
+    -0.4238786974703111,
+    0.6956328197221539
+   ],
+   "breakeven_unit_loss_pct": 19.254553705624957,
+   "breakeven_elasticity": -2.2322308572782448,
+   "net_at_mde_elasticity": 6831856.77821113,
+   "mde_elasticity": -0.8045831741126459,
+   "net_at_minus_1": 6103834.832916662,
+   "cases": {
+    "low": 8177079.46290877,
+    "base": 9558982.587189505,
+    "high": 11655126.402014427
+   }
+  },
+  "recv": {
+   "avg_month_end_outstanding": 1201811.0,
+   "avg_marketplace_in_transit": 674052.0,
+   "cases": {
+    "low": 108162.98999999999,
+    "base": 126190.155,
+    "high": 144217.32
+   },
+   "settle_one_week_faster": 49542.822
+  },
+  "jaipur": {
+   "jaipur_growth_pct": 18.067839761765804,
+   "comparison_growth_pct": 44.16937039821407,
+   "relative_pct": -18.104768415338523,
+   "retained_share": 0.8189523158466148,
+   "jaipur_customer_sales_2025": 5707420.0,
+   "guest_sales_2025": 1441550.0,
+   "guest_margin_2025": 536466.0,
+   "customer_shortfall_sales": 1033315.1734907139,
+   "customer_shortfall_margin": 376832.4687491719,
+   "jai01_store_share_2025": 45.1,
+   "placebo_stable_range_pct": [
+    -10.4,
+    17.6
+   ],
+   "placebo_nostore_range_pct": [
+    -13.7,
+    47.7
+   ],
+   "cities_below_jaipur": 0,
+   "cities_compared": 18,
+   "cases": {
+    "low": -536466.0,
+    "base": -724882.2343745859,
+    "high": -913298.4687491718
+   }
+  }
+ },
+ "checks": [
+  {
+   "check": "I1 COD dispatched FY25+FY26 = Q20",
+   "expected": 7824.0,
+   "got": 7824.0,
+   "pass": true
+  },
+  {
+   "check": "I1 COD RTO orders FY25+FY26 = Q20",
+   "expected": 805.0,
+   "got": 805.0,
+   "pass": true
+  },
+  {
+   "check": "I1 COD RTO value incl. GST = Q20 (Re 1 rounding per year)",
+   "expected": 2608521.0,
+   "got": 2608522.0,
+   "pass": true
+  },
+  {
+   "check": "I2 Courier A delivered with valid time = Q19 shipments",
+   "expected": 26771.0,
+   "got": 26771.0,
+   "pass": true
+  },
+  {
+   "check": "I2 Courier B delivered with valid time = Q19 shipments",
+   "expected": 20495.0,
+   "got": 20495.0,
+   "pass": true
+  },
+  {
+   "check": "I2 Courier C delivered with valid time = Q19 shipments",
+   "expected": 11790.0,
+   "got": 11790.0,
+   "pass": true
+  },
+  {
+   "check": "I3 upgrades in the Q11 window = Q11 customers",
+   "expected": 2121.0,
+   "got": 2121.0,
+   "pass": true
+  },
+  {
+   "check": "I4 National brand SKUs = Q15",
+   "expected": 288.0,
+   "got": 288.0,
+   "pass": true
+  },
+  {
+   "check": "I4 Private label SKUs = Q15",
+   "expected": 89.0,
+   "got": 89.0,
+   "pass": true
+  },
+  {
+   "check": "I5 treated units (private + national) = S2 treated units",
+   "expected": 46247.0,
+   "got": 46247.0,
+   "pass": true
+  },
+  {
+   "check": "I5 control units = S2 control units",
+   "expected": 45700.0,
+   "got": 45700.0,
+   "pass": true
+  },
+  {
+   "check": "I6 the 343 Q17 events are all among the increases",
+   "expected": 343.0,
+   "got": 343.0,
+   "pass": true
+  },
+  {
+   "check": "I7 JAI01 sales Jan-Mar 2025 = fact_sales (customers + guests)",
+   "expected": 793330.0,
+   "got": 793331.0,
+   "pass": true
+  },
+  {
+   "check": "I8 Jaipur gap = I7 relative change (rounded)",
+   "expected": -18.1,
+   "got": -18.1,
+   "pass": true
+  }
+ ],
+ "assumptions": {
+  "rto_logistics_cost_rs": {
+   "low": 150,
+   "base": 200,
+   "high": 250,
+   "why": "forward + return courier charge and handling for one undelivered parcel; not in any extract"
+  },
+  "prepaid_conversion": {
+   "low": 0.2,
+   "base": 0.3,
+   "high": 0.4,
+   "why": "share of COD choosers who switch to prepaid when offered an instant discount at checkout"
+  },
+  "converted_rto_risk_vs_cod": {
+   "low": 0.5,
+   "base": 0.75,
+   "high": 1.0,
+   "why": "RTO risk of the COD orders that convert, relative to the COD average (switchers are likelier to be serious buyers, so lower than average)"
+  },
+  "prepaid_incentive_rs": {
+   "low": 50,
+   "base": 50,
+   "high": 50,
+   "why": "scenario: instant discount per converted order (the break-even amount is reported separately)"
+  },
+  "cost_of_capital": {
+   "low": 0.09,
+   "base": 0.105,
+   "high": 0.12,
+   "why": "annual cost of cash tied up in receivables (working-capital borrowing rate)"
+  }
+ },
+ "seed": 2026
+}

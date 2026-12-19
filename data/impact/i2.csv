@@ -1,0 +1,39 @@
+region,courier,delivery,delivered_orders,net_ex_gst,orders_with_return,return_rate_pct,orders_with_180d_window,reordered_180d,reorder_180d_pct
+All,All,late,20401,61610296.0,1382,6.77,12516,7265,58.05
+All,All,on time,38655,114803301.0,2577,6.67,24924,14497,58.16
+All,Courier A,late,7880,23374793.0,537,6.81,4760,2742,57.61
+All,Courier A,on time,18891,56092449.0,1235,6.54,12149,7103,58.47
+All,Courier B,late,5982,18026064.0,408,6.82,3704,2172,58.64
+All,Courier B,on time,14513,43420656.0,998,6.88,9371,5418,57.82
+All,Courier C,late,6539,20209439.0,437,6.68,4052,2351,58.02
+All,Courier C,on time,5251,15290196.0,344,6.55,3404,1976,58.05
+East,Courier A,late,482,1480054.0,32,6.64,292,167,57.19
+East,Courier A,on time,962,2911801.0,48,4.99,622,362,58.2
+East,Courier B,late,390,1159425.0,23,5.9,226,136,60.18
+East,Courier B,on time,748,2086656.0,51,6.82,479,294,61.38
+East,Courier C,late,403,1208195.0,19,4.71,251,146,58.17
+East,Courier C,on time,251,677759.0,19,7.57,161,96,59.63
+North,Courier A,late,1518,4444412.0,87,5.73,928,541,58.3
+North,Courier A,on time,3711,11119291.0,246,6.63,2378,1406,59.13
+North,Courier B,late,1199,3490730.0,100,8.34,714,429,60.08
+North,Courier B,on time,2806,8388206.0,192,6.84,1802,1038,57.6
+North,Courier C,late,1271,3925093.0,89,7.0,752,436,57.98
+North,Courier C,on time,1032,3134561.0,68,6.59,679,415,61.12
+Other cities,Courier A,late,1713,5207665.0,115,6.71,1051,584,55.57
+Other cities,Courier A,on time,5523,16168246.0,381,6.9,3570,1983,55.55
+Other cities,Courier B,late,1285,3858930.0,85,6.61,840,471,56.07
+Other cities,Courier B,on time,4384,13408085.0,293,6.68,2898,1584,54.66
+Other cities,Courier C,late,1426,4452227.0,87,6.1,908,512,56.39
+Other cities,Courier C,on time,1729,5022113.0,111,6.42,1127,639,56.7
+South,Courier A,late,2528,7546611.0,196,7.75,1500,878,58.53
+South,Courier A,on time,5311,15887421.0,351,6.61,3434,2059,59.96
+South,Courier B,late,1899,5816192.0,126,6.64,1194,691,57.87
+South,Courier B,on time,4069,12061377.0,281,6.91,2639,1573,59.61
+South,Courier C,late,2078,6629583.0,160,7.7,1275,733,57.49
+South,Courier C,on time,1424,4013564.0,87,6.11,900,512,56.89
+West,Courier A,late,1639,4696052.0,107,6.53,989,572,57.84
+West,Courier A,on time,3384,10005690.0,209,6.18,2145,1293,60.28
+West,Courier B,late,1209,3700787.0,74,6.12,730,445,60.96
+West,Courier B,on time,2506,7476332.0,181,7.22,1553,929,59.82
+West,Courier C,late,1361,3994340.0,82,6.02,866,524,60.51
+West,Courier C,on time,815,2442199.0,59,7.24,537,314,58.47

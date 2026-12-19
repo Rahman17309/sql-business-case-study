@@ -1,0 +1,11 @@
+brand_type,category,skus,avg_kept_per_unit_rs,avg_ex_gst_rise_pct,realised_units_at_new_price,kept_rs
+National brand,All four categories,288,46.37,3.0,35599.0,1277183.0
+National brand,Bedding & Bath,64,69.21,3.25,6856.0,297256.0
+National brand,Cookware,82,39.9,2.66,10602.0,501494.0
+National brand,Home Decor,65,49.76,3.09,8198.0,70582.0
+National brand,Tableware,77,31.4,3.07,9943.0,407851.0
+Private label,All four categories,89,2.96,0.3,6826.0,641.0
+Private label,Bedding & Bath,22,4.74,0.31,1997.0,203.0
+Private label,Cookware,25,0.08,0.01,1919.0,286.0
+Private label,Home Decor,21,2.17,0.33,459.0,44.0
+Private label,Tableware,21,5.33,0.63,2451.0,108.0

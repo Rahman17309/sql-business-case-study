@@ -1,0 +1,8 @@
+lever,kind,low,base,high,range_from,low_lakh,base_lakh,high_lakh
+Prepaid nudge for COD orders (Rs 50 instant discount),action,9086.63,58098.67,141186.52,"assumptions: RTO logistics cost, conversion, risk of converted orders",0.09,0.58,1.41
+List-price increases already taken (to 31 Mar 2026),realised,8177079.46,9558982.59,11655126.4,measured: Day 4 elasticity interval,81.77,95.59,116.55
+GST cut kept on national brands (22 Sep 2025 - 31 Mar 2026),realised,1277183.0,1277183.0,1277183.0,measured (no volume difference found; see interval),12.77,12.77,12.77
+JAI01 closure: margin no longer earned,decision taken,-913298.47,-724882.23,-536466.0,guests certain; customer shortfall within city-to-city noise,-9.13,-7.25,-5.36
+"Gold tier: extra spend it causes (new FY26 members, first 180 days)",programme,-212786.61,31109.27,277889.81,measured: Day 4 placebo-calibrated interval,-2.13,0.31,2.78
+Move Courier C volume to A/B: customer behaviour value (ceiling),action,0.0,0.0,33269.97,measured: no return or reorder gap; high = worst end of both intervals,0.0,0.0,0.33
+Receivables: carrying cost of cash outstanding at month-end,cost,-144217.32,-126190.16,-108162.99,assumption: cost of capital 9-12%,-1.44,-1.26,-1.08

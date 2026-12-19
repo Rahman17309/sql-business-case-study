@@ -1,0 +1,23 @@
+city,city_type,q1_2025,q1_2026,growth_pct,gap_vs_other_stable_cities_pct
+Jaipur,Jaipur (store closed),1088005.0,1284584.0,18.1,-18.1
+Bhubaneswar,No store,433169.0,783582.0,80.9,25.5
+Chandigarh,No store,458230.0,949993.0,107.3,43.8
+Coimbatore,No store,507227.0,683484.0,34.7,-6.5
+Indore,No store,431433.0,697919.0,61.8,12.2
+Mysuru,No store,450062.0,766695.0,70.4,18.2
+Nagpur,No store,540554.0,938800.0,73.7,20.5
+Patna,No store,518622.0,832384.0,60.5,11.3
+Surat,No store,519492.0,646463.0,24.4,-13.7
+Vijayawada,No store,430942.0,664110.0,54.1,6.9
+Visakhapatnam,No store,354845.0,755693.0,113.0,47.7
+Ahmedabad,Stable store city,1328570.0,2012693.0,51.5,5.5
+Bengaluru,Stable store city,3559703.0,5851388.0,64.4,17.6
+Chennai,Stable store city,2671549.0,3499017.0,31.0,-10.4
+Delhi,Stable store city,3492258.0,4692790.0,34.4,-8.1
+Gurugram,Stable store city,1259191.0,2016906.0,60.2,11.9
+Kolkata,Stable store city,1894118.0,2783410.0,47.0,2.1
+Mumbai,Stable store city,3759377.0,5019224.0,33.5,-9.0
+Pune,Stable store city,1933351.0,2811563.0,45.4,1.0
+Hyderabad,Store opened in the period,3445037.0,4633734.0,34.5,-6.7
+Kochi,Store opened in the period,1040660.0,1466619.0,40.9,-2.2
+Lucknow,Store opened in the period,855698.0,1738250.0,103.1,40.9

@@ -1,0 +1,9 @@
+grp,period,orders,customer_versions,realised_ex_gst,margin_ex_gst,store_realised,web_app_realised,marketplace_realised,store_share_pct,jai01_realised
+Comparison-city customers,Jan-Dec 2025,30645,15521,95848133.0,34954616.0,44730294.0,39015770.0,12102069.0,46.7,
+Comparison-city customers,Jan-Mar 2025,6365,4729,19898117.0,7162971.0,9976161.0,7625329.0,2296627.0,50.1,
+Comparison-city customers,Jan-Mar 2026,9311,6779,28686990.0,10808131.0,11946085.0,13026210.0,3714695.0,41.6,
+JAI01 walk-in guests,Jan-Dec 2025,443,0,1441550.0,536466.0,1441550.0,,,100.0,1441550.0
+JAI01 walk-in guests,Jan-Mar 2025,98,0,301306.0,110672.0,301306.0,,,100.0,301306.0
+Jaipur customers,Jan-Dec 2025,1759,907,5707420.0,2081399.0,2572749.0,2444448.0,690223.0,45.1,2572749.0
+Jaipur customers,Jan-Mar 2025,375,277,1088005.0,388173.0,492025.0,449495.0,146485.0,45.2,492025.0
+Jaipur customers,Jan-Mar 2026,448,328,1284584.0,473934.0,,1093307.0,191277.0,,

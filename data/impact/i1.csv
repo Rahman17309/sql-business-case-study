@@ -1,0 +1,7 @@
+fy,pay_type,orders_placed,dispatched,rto_orders,rto_rate_pct,share_of_dispatched_pct,rto_value_incl_gst,rto_value_ex_gst,rto_margin_rate_pct,rto_identified,rto_recovered_30d,recovered_30d_pct,delivered_reorder_30d_pct
+FY25,COD,3697,3468,362,10.44,14.8,1117975.0,975726.0,33.5,362,90,24.9,20.7
+FY25,Marketplace,5977,5805,107,1.84,24.8,351782.0,306072.0,36.8,107,18,16.8,20.8
+FY25,Prepaid,14678,14143,0,0.0,60.4,,,,0,0,,21.4
+FY26,COD,4642,4356,443,10.17,11.7,1490547.0,1324169.0,36.0,442,111,25.1,21.6
+FY26,Marketplace,9229,8908,177,1.99,23.9,617327.0,550110.0,37.6,177,43,24.3,21.7
+FY26,Prepaid,24866,24000,0,0.0,64.4,,,,0,0,,22.2
