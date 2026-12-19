@@ -6,12 +6,15 @@ project builds the company's first analytics warehouse from the raw extracts and
 leadership team in **DuckDB SQL** (CTEs, window functions, slowly changing dimensions), with every answer reconciled
 to finance totals.
 
-> Status: **in progress, day 5 of 7** (week of 14–20 Dec 2026). Done: business problem, source data, staging and cleaning
+> Status: **in progress, day 6 of 7** (week of 14–20 Dec 2026). Done: business problem, source data, staging and cleaning
 > pipeline (Mon); star-schema warehouse with an SCD Type 2 customer dimension, 37 warehouse tests and the first EDA (Tue);
 > the 24 questions answered in SQL, one file each, with 17 tie-out checks (Wed); validation back to the raw files, 95% intervals
-> and comparison groups for the three causal questions, and query plans (Thu); a query-console dashboard for the 24 answers (Fri).
+> and comparison groups for the three causal questions, and query plans (Thu); a query-console dashboard for the 24 answers (Fri);
+> rupee impact of seven levers and a recommendations report (Sat).
 >
-> **Live dashboard:** [rahman17309.github.io/work/sql-console-dashboard.html](https://rahman17309.github.io/work/sql-console-dashboard.html)
+> **Live dashboard:** [rahman17309.github.io/work/sql-console-dashboard.html](https://rahman17309.github.io/work/sql-console-dashboard.html) ·
+> **Case study:** [rahman17309.github.io/work/sql-business-case-study.html](https://rahman17309.github.io/work/sql-business-case-study.html) ·
+> **Recommendations:** [reports/recommendations.md](reports/recommendations.md)
 
 ## The business problem
 
@@ -362,6 +365,50 @@ across all 72 question-and-view combinations; any JavaScript error fails the run
 Run times in the console line are medians of three runs on the build machine and change from build to build; the rows and the
 byte-identical match do not.
 
+## Day 6: what the answers are worth
+
+The 24 answers say what happened; leadership's next question is what it is worth and what to do first. Eight impact queries in
+[`sql/impact/`](sql/impact/) feed [`src/impact.py`](src/impact.py), which ties every input back to a published answer (**14/14 tie-outs**)
+and sizes each lever as a low / base / high range. The range comes from a **measured interval** (Day 4, or computed here) or from a
+**named assumption** the data cannot supply (courier fees per returned parcel, how many COD shoppers switch to prepaid, cost of capital),
+and the two are kept apart. [Notebook 06](notebooks/06_impact.ipynb) prints every figure; the
+**[recommendations report](reports/recommendations.md)** turns them into actions with owners.
+
+![The levers side by side](images/06_impact_ranges.png)
+
+| Lever | Kind | Gross margin, Rs lakh (low / base / high) | What sets the range |
+|---|---|---|---|
+| List-price increases already taken | realised | 81.77 / **95.59** / 116.55 | Day 4 elasticity interval |
+| GST cut kept on national brands (191 days) | realised | **12.77** | measured |
+| JAI01 closure, a year | decision taken | −9.13 / **−7.25** / −5.36 | guests certain; customer gap within city noise |
+| Gold tier, FY26's new members, first 180 days | programme | −2.13 / **0.31** / 2.78 | Day 4 placebo-calibrated interval |
+| Receivables carrying cost, a year | cost | −1.44 / **−1.26** / −1.08 | cost of capital 9–12% |
+| Prepaid nudge for COD (Rs 50 discount), a year | action | 0.09 / **0.58** / 1.41 | courier fee, conversion, switchers' risk |
+| Move Courier C volume, customer value, a year | action | 0.00 / **0.00** / 0.33 | no measurable return or reorder gap |
+
+**What the numbers say**
+- **Pricing is the lever.** 400 increases (average +8.6%) added Rs 95.72 lakh on 74,943 units if units did not react. At the smallest
+  elasticity the data could have detected (−0.80) they still added Rs 68.32 lakh; they break even only at **−2.39** (20.5% of units lost).
+
+  ![Extra margin at each elasticity](images/06_price_increase_net.png)
+
+- **The GST cut.** National brands' ex-GST prices rose 3.00% on 22 Sep 2025, keeping Rs 12.77 lakh. Re-running the Q16 DiD by brand type,
+  the private label (95% pass-through) gained +9.9% units (95% CI −0.1% to +21.4%) and national brands (55%) +13.6% (+3.8% to +24.5%):
+  passing on more bought no measurable volume.
+- **Jaipur.** After JAI01 closed, Jaipur's customers grew +18.1% (Jan–Mar 2026 vs 2025) against +44.2% in stable store cities, the lowest
+  of the 19 cities given the same comparison. Walk-in guests bought Rs 14.42 lakh there in 2025 and cannot be followed.
+
+  ![Jaipur against the other cities](images/06_jaipur_vs_cities.png)
+
+- **Gold** can be adding at most 4.0% of a new member's six-month margin: **Rs 98 per member**, a cost cap for Gold benefits.
+- **COD.** 10.17% of FY26 COD orders came back undelivered. 25.1% of those customers reordered within 30 days, but 21.6% of customers
+  whose order arrived did too, so only 3.5% of the sales are recovered. A prepaid discount breaks even at Rs 60 / 94 / 131 per switched order.
+- **Courier C.** Inside each region × courier cell, late orders are returned +0.12 points more often (95% CI −0.32 to +0.56) and reordered
+  −0.35 points less often (−1.45 to +0.75). Neither is distinguishable from zero, so C is a rate and SLA question, not a revenue one.
+
+**One thing I fixed on the way:** the first break-even elasticity (−2.23) came from a simpler model than the curve it was drawn on, which
+crossed zero at −2.39. Both now come from the same function.
+
 ## Week plan
 
 | Day | Focus | Status |
@@ -371,7 +418,7 @@ byte-identical match do not.
 | Wed | SQL deep-dive: the 24 questions, one SQL file each, 17 tie-out checks | done |
 | Thu | Validation: reconciliation to source in pandas, 110-check chain, intervals and placebo comparison groups for Q11/Q16/Q17, query plans | done |
 | Fri | Query-console dashboard: pick a question, see the finding, the chart, the table and the SQL; 29 page checks, 9 browser checks | done |
-| Sat | Rupee impact, recommendations report, case-study page | |
+| Sat | Rupee impact of seven levers (14 tie-outs, measured intervals vs named assumptions), recommendations report, case-study page | done |
 | Sun | Final README, interview Q&A, fresh-clone check | |
 
 ## Reproduce
@@ -379,7 +426,7 @@ byte-identical match do not.
 ```bash
 pip install -r requirements.txt
 ./run_all.sh      # generate extracts -> clean -> warehouse -> 24 SQL answers -> statistics, source reconciliation, query plans
-                  # -> query-console dashboard and browser check (each step stops if a check fails) -> notebooks
+                  # -> rupee impact -> query-console dashboard and browser check (each step stops if a check fails) -> notebooks
 ```
 
 ## Project structure
@@ -393,6 +440,9 @@ sql/                      the 24 business questions, one DuckDB SQL file each
 sql/stats/                inputs for the statistics (threshold windows, daily DiD units, price events) and the Q23 rewrite
 src/validate_stats.py     bootstraps, weekly regression and placebo-threshold comparison; scored against known effects
 src/reconcile_source.py   independent pandas path from the raw CSVs to 12 headline numbers
+sql/impact/               impact inputs I1-I8 (COD RTO, late delivery, Gold base, GST kept, price-increase gains, Jaipur closure)
+src/impact.py             seven levers as low / base / high ranges, 14 tie-outs -> data/impact/
+reports/recommendations.md  ranked actions with owners, assumptions and limits
 src/profile_queries.py    query plans for every query; Q23 range join vs running sum
 src/dashboard.py          query console: re-runs the 24 queries, 29 page checks, headlines from the answers -> dashboard/
 src/screenshot_dashboard.py  headless-Chromium check of the page (JS errors, every question, 390 px) and screenshots
@@ -401,6 +451,7 @@ src/build_notebooks.py    notebook sources; src/run_notebooks.py executes them (
 data/clean/               clean tables (Parquet), dq_log.csv, validation.json, quarantine.parquet
 data/warehouse/           dimensions and facts (Parquet), tests.json
 data/answers/             one CSV per question, index.json (titles, grain), checks.json
+data/impact/              impact inputs, impact_summary.csv, impact.json
 data/validation/          stats.json and summaries, source reconciliation, query profiles
 data/truth/               what the generator injected, and true pre-move cities (used only for scoring)
 docs/data_dictionary.md   sources, traps, clean tables and definitions
