@@ -425,7 +425,7 @@ A: Use the interval rather than the point, value only the excess over a baseline
 assumptions next to the numbers they drive, and tie every input back to an answer that has already been checked. Then rank by the
 base case and show the range, so a large but uncertain item is not mistaken for a sure one.
 
-**Q: Courier C is late a third more often. Why did you not recommend dropping it?**
+**Q: Courier C is late almost twice as often as A and B (55.5% vs 29.3% of deliveries). Why did you not recommend dropping it?**
 A: Because in this data late deliveries do not change returns or reorders: both gaps are within ±1.5 points and not significant, so
 even at the worst end the customer value of moving its volume is about Rs 0.33 lakh a year. That makes Courier C a rate and SLA
 question. If its rate is lower, keeping it is the cheaper choice; if A and B charge the same, move the volume for service reasons.

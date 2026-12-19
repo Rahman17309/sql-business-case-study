@@ -61,7 +61,8 @@
    "courier_ab_on_time": 0.7067236491346846,
    "late_deliveries_avoided_per_year": 1540.6359116489652,
    "avg_online_order_ex_gst": 2987.2256332972092,
-   "ceiling_margin_per_year": 33269.9706549356
+   "ceiling_margin_per_year": 33269.9706549356,
+   "margin_rate": 0.36
   },
   "gold": {
    "fy26_upgrades": 2847,
@@ -120,8 +121,8 @@
     -0.4238786974703111,
     0.6956328197221539
    ],
-   "breakeven_unit_loss_pct": 19.254553705624957,
-   "breakeven_elasticity": -2.2322308572782448,
+   "breakeven_unit_loss_pct": 20.507610238630313,
+   "breakeven_elasticity": -2.3932832616677047,
    "net_at_mde_elasticity": 6831856.77821113,
    "mde_elasticity": -0.8045831741126459,
    "net_at_minus_1": 6103834.832916662,
