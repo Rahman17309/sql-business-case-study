@@ -429,3 +429,77 @@ base case and show the range, so a large but uncertain item is not mistaken for 
 A: Because in this data late deliveries do not change returns or reorders: both gaps are within ±1.5 points and not significant, so
 even at the worst end the customer value of moving its volume is about Rs 0.33 lakh a year. That makes Courier C a rate and SLA
 question. If its rate is lower, keeping it is the cheaper choice; if A and B charge the same, move the volume for service reasons.
+
+## Day 7 (Sun 20 Dec 2026): fresh-clone check and final write-up
+
+### What I did
+- Wrote `src/verify_rebuild.py`. It lists every data file and notebook committed at HEAD and compares the rebuilt copy:
+  CSV, Parquet and JSON to 12 significant digits and never by half a paisa, notebooks by the text each cell prints, and any
+  committed file that the build did not write again counts as a failure. Query timings are left out.
+- Cloned the repo into an empty folder, installed the requirements into a new environment (Python 3.13, pandas 3.1, DuckDB 2.0,
+  NumPy 2.5, SciPy 1.18) and ran `run_all.sh`. Exit code 0 in 81 seconds, and every check in the chain passed again: 28 validations,
+  37 warehouse tests, 17 answer tie-outs, 16 statistics tie-outs, 12 source reconciliations, 14 impact tie-outs, 29 page checks and
+  9 browser checks.
+- The first comparison passed 79 of 80 files. Notebook 03 was flagged although no answer had changed: it prints each query's run time
+  right-aligned, and the checker masked the number but not the padding in front of it. Fixed the mask; 80/80.
+- 70 of the 74 data files came back byte-identical. Two query-profile files differ only in timings. `stats.json` and `impact.json`
+  differ in the last digits of 21 numbers (at most Rs 3.1e-9). Running those two steps again in the same environment gave
+  byte-identical files, so the cause is the library versions, not randomness.
+- While testing the checker on the committed tree, it reported 5 Parquet files as different from themselves: nullable integer columns
+  turn missing values into NaN, and NaN minus NaN is NaN, which failed the "at most half a paisa" test. Missing values are now compared
+  as missing before any arithmetic.
+- Added `requirements-lock.txt` with the exact versions that passed, and wrote the final README: results at a glance, the leadership's
+  questions answered, reproduce-and-verify with what the check found, and what I would do with real data.
+
+### Key concepts
+- **A seeded generator is part of the test.** The raw extracts are not committed; `generate_data.py` rebuilds them from seed 2026.
+  If 74 downstream files match, the generator produced the same 42 MB of input, which is a stronger check than storing a hash of it.
+- **Results vs measurements.** Row counts, answers and intervals are results and must reproduce. Query run times are measurements of
+  the machine and never will. A checker that compares both fails on every run and gets ignored, so it must know the difference.
+- **Diagnose drift before tolerating it.** A small difference can come from randomness (unseeded draws, parallel float sums) or from
+  a different environment. Re-running the same step twice in the same environment separates the two: identical means environment,
+  different means the code is not deterministic and should be fixed, not tolerated.
+- **NaN is not equal to itself.** Any comparison or difference that touches a missing value has to handle it first. The same trap as
+  `avg()` skipping NULLs on Day 3, in Python this time.
+- **Check what should exist, not just what does.** Listing the files committed at HEAD and requiring each one to be rebuilt catches a
+  step that silently stopped writing its output. Globbing the working tree would not.
+- **Minimums vs a lock file.** `requirements.txt` says what the code needs at least; `requirements-lock.txt` says exactly what produced
+  the committed results. Use the lock to reproduce, the minimums to upgrade. Playwright also needs its browser build to match.
+
+### Interview Q&A
+
+**Q: Walk me through this project in two minutes.**
+A: HomeCo is a fictional omnichannel retailer with 23 stores, a website, an app and a marketplace, and every team reports a different
+number. I generated twelve realistic source extracts with known problems, cleaned them with 39 logged SQL rules (order versions alone
+would have overstated sales by 27.9%), and built a star-schema warehouse in DuckDB with an SCD Type 2 customer dimension rebuilt from a
+change log. Then I answered 24 leadership questions in SQL, one file each, every answer tied to finance totals. Realised sales grew
+50.6%, almost all volume. The causal questions got intervals and placebo groups: the GST cut lifted units 12.9% (CI +4.2% to +22.5%),
+Gold has no measurable effect, price increases cost no measurable volume and added Rs 95.59 lakh of margin. 110 checks run from raw file
+to answer, a query console shows each answer with its SQL, and a fresh clone reproduces all 80 output files.
+
+**Q: How do you know your SQL answers are right?**
+A: Four ways that do not share a failure. Each answer ties to an independent total (17 tie-outs). The warehouse has its own tests (37).
+Twelve headline numbers are re-derived from the raw CSVs in pandas with no shared code. And because the data are generated, the cleaning
+is scored against an answer key and the causal estimates against the true effects. The pandas path found its own bug on the first run
+(a case-sensitive email match), which is the point of writing it independently.
+
+**Q: Why use generated data instead of a public dataset?**
+A: For this question set I needed things public data rarely has together: SCD history, effective-dated prices and tax, a known tax
+change, a store closure and courier feeds. A generator also gives an answer key, so I can say whether a method recovered the truth,
+not just whether it ran. The cost is realism, so the assumptions are written down and the README never presents a finding as a fact
+about a real company.
+
+**Q: Your rebuild differed in the 12th digit. Why not just say "close enough"?**
+A: I did accept it, but only after finding the cause. Re-running the two steps in the same environment gave byte-identical files, so the
+difference came from newer NumPy and SciPy, not from unseeded randomness. If the rerun had differed, the right fix would have been
+seeding or single-threading, not a looser tolerance.
+
+**Q: How would you put this into production?**
+A: Staging on the real extracts with the 28 validations as an acceptance gate for each load, the SQL as dbt models with the warehouse
+tests as dbt tests, a daily schedule, and `verify_rebuild.py` in CI so any changed answer must be explained in the commit. The month-end
+receivable would use the running-sum version of Q23, which keeps intermediate rows flat as the date spine grows.
+
+**Q: What would you do differently?**
+A: Write the rebuild check on day one, so every day's commit is verified rather than only the last. And for the two questions that
+ended in "no measurable effect" (Gold and price increases), I would propose randomised tests up front, since an observational design
+can bound the effect but not measure it.
