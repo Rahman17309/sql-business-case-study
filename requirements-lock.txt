@@ -1,0 +1,13 @@
+# Exact versions of the fresh-clone check on 20 Dec 2026 (Python 3.13.18): bash run_all.sh, then src/verify_rebuild.py, 80/80 files reproduce.
+# requirements.txt keeps the minimum versions; install this file to repeat the check exactly.
+# Playwright's browser must match the package: after installing, run  python -m playwright install chromium
+duckdb==2.0.1
+ipykernel==7.4.0
+matplotlib==3.11.2
+nbclient==0.11.0
+nbformat==5.11.1
+numpy==2.5.5
+pandas==3.1.2
+playwright==1.63.0
+pyarrow==26.0.1
+scipy==1.18.1
