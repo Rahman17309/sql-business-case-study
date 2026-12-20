@@ -35,7 +35,7 @@ ATOL = 1e-9          # absolute, for values near zero
 RTOL = 1e-12         # relative, for large rupee totals
 HARD_LIMIT = 0.005   # half a paisa: never accepted, whatever the scale
 TIMING = {"ms", "ms_median", "seconds", "elapsed_s"}
-MS_TEXT = re.compile(r"\d[\d,.]*\s?ms\b")
+MS_TEXT = re.compile(r"[ \t]*\d[\d,.]*\s?ms\b")   # with its padding: a 3-digit time is printed one space narrower than a 2-digit one
 
 
 def committed(path: str) -> bytes | None:
@@ -140,7 +140,7 @@ def notebook_texts(nb) -> list[str]:
                 parts.append(f"\x00ERROR {o.ename}")
             elif "text/plain" in o.get("data", {}):
                 parts.append(o["data"]["text/plain"])
-        out.append(MS_TEXT.sub("<t> ms", "\n".join(parts)))
+        out.append(MS_TEXT.sub(" <t> ms", "\n".join(parts)))
     return out
 
 
