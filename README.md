@@ -6,11 +6,8 @@ project builds the company's first analytics warehouse from the raw extracts and
 leadership team in **DuckDB SQL** (CTEs, window functions, slowly changing dimensions), with every answer reconciled
 to finance totals.
 
-> Status: **in progress, day 6 of 7** (week of 14–20 Dec 2026). Done: business problem, source data, staging and cleaning
-> pipeline (Mon); star-schema warehouse with an SCD Type 2 customer dimension, 37 warehouse tests and the first EDA (Tue);
-> the 24 questions answered in SQL, one file each, with 17 tie-out checks (Wed); validation back to the raw files, 95% intervals
-> and comparison groups for the three causal questions, and query plans (Thu); a query-console dashboard for the 24 answers (Fri);
-> rupee impact of seven levers and a recommendations report (Sat).
+> Status: **complete** (built 14–20 Dec 2026). A fresh clone generates the data and rebuilds every result in about
+> 81 seconds, and `src/verify_rebuild.py` confirms that all 80 committed data files and notebooks reproduce.
 >
 > **Live dashboard:** [rahman17309.github.io/work/sql-console-dashboard.html](https://rahman17309.github.io/work/sql-console-dashboard.html) ·
 > **Case study:** [rahman17309.github.io/work/sql-business-case-study.html](https://rahman17309.github.io/work/sql-business-case-study.html) ·
@@ -63,6 +60,42 @@ analytics lead is asked to:
 **E. Order-to-cash**
 23. Net sales booked vs cash captured vs refunds by month, and what is still outstanding at each month-end.
 24. Marketplace settlement lag: days from delivery to cash.
+
+## Results at a glance
+
+| | FY25–FY26 (Apr 2024 – Mar 2026), all from code output in this repo |
+|---|---|
+| Clean base | **124,361 orders, 214,812 lines, 45,906 customers, 640 SKUs** after 39 logged cleaning rules; the raw order export would have overstated orders by 30.5% and sales by 27.9% |
+| Growth | realised sales ex-GST **Rs 15.28 cr → Rs 23.01 cr (+50.6%)**: orders +47.3%, average order value +2.1% |
+| Where it came from | like-for-like stores +27.8%; online made 55% of the increase, the three new stores 15% |
+| Customer history | SCD Type 2 dimension rebuilt from a change log; a Type 1 (current-values) dimension would credit Gold members with **3.2x** the sales they made while Gold |
+| GST cut (22 Sep 2025) | private label passed on 95.4%, national brands 55.0%; units in the cut categories **+12.9% (95% CI +4.2% to +22.5%)** net of a placebo year (true effect +12%) |
+| Gold tier | **no measurable effect** on spend: +0.4% (CI −3.1% to +4.0%) against 12 placebo spend thresholds; worth at most Rs 98 per new member |
+| Price increases | units moved 0.0% (CI −3.7% to +6.1%); 400 increases added **Rs 95.59 lakh** of margin and break even only at an elasticity of −2.39 |
+| Operations | Courier C on time **44.5%** vs 70.6% and 70.8%; 10.29% of COD orders come back undelivered |
+| Trust in the numbers | **110/110** checks from raw file to answer; 12/12 headline numbers re-derived from the raw CSVs in pandas |
+| Query cost | Q23's month-end receivable rewritten as a running sum: largest intermediate result **1,310,614 → 240,827 rows**, same output |
+| Reproducibility | fresh clone in a clean environment: **80/80** data files and notebooks reproduce |
+
+**The leadership's questions, answered**
+
+1. **Sales (Q1–Q6).** The business grew by half, and the growth is volume, not bigger baskets. Stores lost 11.1 points of share
+   (62.0% → 50.9%) to the app. Like-for-like stores still grew 27.8%. Diwali sets the year: the same shape both years, peaking at
+   2.89x and 2.83x baseline a few days before the festival. JAI01, closed on 31 Dec 2025, was the most productive store per square foot.
+2. **Customers (Q7–Q12).** The top 10% of customers make 39.2% of customer sales. The 365-day repeat rate is 51.0–62.9% by cohort;
+   letting `avg()` skip customers with no second order would have reported 96.3%. Omnichannel customers spend Rs 14,998 a year
+   against Rs 10,981 online-only. Spend falls after a Gold upgrade, but it falls the same way after any spend threshold, so the tier
+   itself does nothing measurable.
+3. **Pricing and tax (Q13–Q17).** National brands kept 45% of the GST cut (Rs 12.77 lakh) and sold no fewer extra units than the
+   private label that passed on all of it. List-price increases cost no measurable volume, with the limit stated: the data could
+   only have detected a change of 7.1% of units.
+4. **Operations (Q18–Q22).** Online return rates are 2.4–3.1x store rates in every category. Courier C is last in every region. COD
+   drives both RTO and cancellations (6.18%, 1.62x the online average).
+5. **Order-to-cash (Q23–Q24).** Rs 6.1–22.9 lakh is uncollected at each month-end, 88% of it marketplace settlements that arrive on
+   Mondays a median 10 days after delivery.
+
+What to do about it is in the [recommendations report](reports/recommendations.md): pricing first, then a GST pass-through policy,
+a cost cap on Gold benefits, a prepaid nudge for COD under Rs 60 an order, and Courier C handled as a rate negotiation.
 
 ## The source data
 
@@ -419,15 +452,49 @@ crossed zero at −2.39. Both now come from the same function.
 | Thu | Validation: reconciliation to source in pandas, 110-check chain, intervals and placebo comparison groups for Q11/Q16/Q17, query plans | done |
 | Fri | Query-console dashboard: pick a question, see the finding, the chart, the table and the SQL; 29 page checks, 9 browser checks | done |
 | Sat | Rupee impact of seven levers (14 tie-outs, measured intervals vs named assumptions), recommendations report, case-study page | done |
-| Sun | Final README, interview Q&A, fresh-clone check | |
+| Sun | Final README, interview Q&A, fresh-clone check (80/80 files reproduce), `verify_rebuild.py` | done |
 
-## Reproduce
+## Reproduce and verify
 
 ```bash
-pip install -r requirements.txt
-./run_all.sh      # generate extracts -> clean -> warehouse -> 24 SQL answers -> statistics, source reconciliation, query plans
-                  # -> rupee impact -> query-console dashboard and browser check (each step stops if a check fails) -> notebooks
+git clone https://github.com/Rahman17309/sql-business-case-study && cd sql-business-case-study
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements-lock.txt     # tested versions (requirements.txt has the minimums)
+python -m playwright install chromium    # headless browser for the dashboard check
+bash run_all.sh                          # ~81 s: generate extracts -> clean -> warehouse -> 24 SQL answers -> statistics,
+                                         # source reconciliation, impact, query plans -> dashboard and browser check -> notebooks
+python src/verify_rebuild.py             # rebuilt results must match the committed ones; exits 1 if not
 ```
+
+Every step stops the build if one of its checks fails. `verify_rebuild.py` then compares the 74 committed data files (clean
+tables, warehouse, the 24 answers, validation, statistics and impact outputs) and the text output of the 6 notebooks with the
+versions at HEAD. Numbers must agree to 12 significant digits and never by half a paisa or more. The raw extracts are not committed:
+the seeded generator rebuilds them, so a match downstream also checks the generator. Query timings are measurements of the machine,
+not results, and are left out, as are charts and the dashboard HTML.
+
+**Fresh-clone check (20 Dec 2026):** a clean clone in a new environment (Python 3.13, pandas 3.1, DuckDB 2.0, NumPy 2.5, SciPy 1.18)
+rebuilt everything with exit code 0 in 81 seconds, and every check in the chain passed again (28 validations, 37 warehouse tests,
+17 + 16 tie-outs, 12 source reconciliations, 14 impact tie-outs, 29 page checks, 9 browser checks). What the comparison found:
+
+- **The first comparison passed 79 of 80 files.** Notebook 03 was flagged, but no result had changed: it prints each query's run time
+  right-aligned, so a 3-digit time takes one space less padding than a 2-digit one. The checker masked the number and not its padding.
+  Fixed in the checker; 80/80.
+- **70 of the 74 data files were byte-identical.** The other four: two query-profile files differ only in timings, and
+  `stats.json` and `impact.json` differ in the last digits of 21 numbers (largest Rs 3.1e-9, relative 5.5e-12). Running those two
+  steps again in the same environment gives byte-identical files, so the drift comes from library versions (bootstrap arithmetic in a
+  newer NumPy/SciPy), not from randomness. No published figure moves.
+- **Playwright's Python package must match the browser build installed with it**, and `requirements.txt` allows any version from
+  1.45. `requirements-lock.txt` pins the versions that passed (Playwright 1.63.0), with the browser install step above.
+
+## What I would do with real data
+
+- Point the staging layer at the real extracts and keep the 28 validations and the source reconciliation as the acceptance test for
+  each load; run `verify_rebuild.py` in CI so a changed answer has to be explained in a commit.
+- Move the SQL into dbt models with the warehouse tests as dbt tests, and schedule the build daily.
+- Price increases: the 7.1% detection limit is the real constraint. A planned test (increase on a random half of comparable SKUs)
+  would measure elasticity instead of bounding it.
+- Gold: a randomised change to benefits for new members, since the placebo design can rule out large effects but not small ones.
+- Courier C: add rate cards and SLA penalties, which the generated data does not hold, before deciding on volume.
 
 ## Project structure
 
@@ -448,6 +515,8 @@ src/dashboard.py          query console: re-runs the 24 queries, 29 page checks,
 src/screenshot_dashboard.py  headless-Chromium check of the page (JS errors, every question, 390 px) and screenshots
 dashboard/                template.html, vendor/ (Vega, Vega-Lite, fonts, licences), homeco_sql_console.html, checks
 src/build_notebooks.py    notebook sources; src/run_notebooks.py executes them (nbclient)
+src/verify_rebuild.py     rebuilt data files and notebook outputs must match HEAD (exits 1 if not)
+requirements-lock.txt     exact versions of the fresh-clone check
 data/clean/               clean tables (Parquet), dq_log.csv, validation.json, quarantine.parquet
 data/warehouse/           dimensions and facts (Parquet), tests.json
 data/answers/             one CSV per question, index.json (titles, grain), checks.json
